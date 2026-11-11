@@ -72,4 +72,4 @@ for elem in ELEMENTS:
     print(f"{self_id:>8}  {d.type.name:>18}  {target_str:>20}")
 
 print()
-print("Note: target positions are geometry-only; no path planning (licensed-tier feature).")
+print("Note: target positions are geometry-only; no path planning.")

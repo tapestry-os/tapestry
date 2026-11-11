@@ -2,7 +2,7 @@
  * choreo.c — Tapestry Choreographer SDK (L7)
  *
  * Implements choreo.h by delegating to bse.c.  See choreo.h for the v1.0
- * feature scope (what's open-core here vs. deliberately licensed-tier).
+ * feature scope.
  *
  * Lifecycle state machine:
  *   IDLE        → choreo_configure()  → CONFIGURED

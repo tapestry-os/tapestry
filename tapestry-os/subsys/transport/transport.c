@@ -65,6 +65,14 @@ static int n_active;
 #define CONFIG_TAPESTRY_AUTO_ID_WINDOW_MS 4000
 #endif
 
+/* How long a nonce must stay silent after a new claimed id appears before
+ * its owner is taken to be that claimant (see transport_negotiate_id()).
+ * Long enough that a live co-booter's beacons are heard again even on
+ * lossy one-shot media (~7 Hz at ~35% delivery: miss ≈ 0.65^14). */
+#ifndef AUTO_ID_CLAIM_SETTLE_MS
+#define AUTO_ID_CLAIM_SETTLE_MS 2000u
+#endif
+
 #ifndef CONFIG_NETWORKING
 static uint32_t serial_metric_accum_ms;
 #endif
@@ -199,12 +207,28 @@ element_id_t transport_negotiate_id(int *n_total_out)
 
     uint32_t own_nonce = hw_nonce();
     uint32_t peer_nonces[MAX_ELEMENTS];
+    uint32_t peer_heard_ms[MAX_ELEMENTS];   /* window time of last beacon */
     bool     claimed[MAX_ELEMENTS];
     int      n_peers = 0;
     uint32_t beacon_accum_ms = AUTO_ID_BEACON_MS;    /* send on first cycle */
 
-    memset(peer_nonces, 0, sizeof(peer_nonces));
-    memset(claimed,     0, sizeof(claimed));
+    /* A peer that finishes its own window inside ours is seen twice: first
+     * by its nonce, then by the id it claimed (claimed frames carry no
+     * nonce).  On BLE this is the common case, because the controller keeps
+     * re-broadcasting a finished element's last discovery payload until its
+     * first gossip frame replaces it.  Counting both ranked a late booter
+     * one too high and over-counted n_total (hardware, 2026-11-07: id 4 of
+     * 4 robots, stuck at the start barrier).  The switch from nonce to
+     * claim is atomic at the sender, so a nonce not heard again after the
+     * newest claim belongs to a claimant and is dropped; the window is
+     * extended by AUTO_ID_CLAIM_SETTLE_MS after each new claim so live
+     * co-booters have time to be heard again. */
+    bool     any_claim    = false;
+    uint32_t last_claim_ms = 0;
+
+    memset(peer_nonces,   0, sizeof(peer_nonces));
+    memset(peer_heard_ms, 0, sizeof(peer_heard_ms));
+    memset(claimed,       0, sizeof(claimed));
 
     LOG_INF("auto_id: nonce=0x%08x  window=%u ms",
             own_nonce, CONFIG_TAPESTRY_AUTO_ID_WINDOW_MS);
@@ -213,7 +237,9 @@ element_id_t transport_negotiate_id(int *n_total_out)
     uint32_t diag_accum_ms = 0;
 
     for (uint32_t elapsed = 0;
-         elapsed < CONFIG_TAPESTRY_AUTO_ID_WINDOW_MS;
+         elapsed < CONFIG_TAPESTRY_AUTO_ID_WINDOW_MS ||
+         (any_claim && elapsed - last_claim_ms < AUTO_ID_CLAIM_SETTLE_MS &&
+          elapsed < 2u * CONFIG_TAPESTRY_AUTO_ID_WINDOW_MS);
          elapsed += WM_CYCLE_MS) {
 
         /* Re-send the beacon each AUTO_ID_BEACON_MS (see the rationale at
@@ -242,6 +268,9 @@ element_id_t transport_negotiate_id(int *n_total_out)
                     elapsed, beacons_sent, n_peers, n_running);
         }
 
+        bool was_claimed[MAX_ELEMENTS];
+        memcpy(was_claimed, claimed, sizeof(was_claimed));
+
         uint32_t batch[8];
         int got = gossip_drain_discovery(batch, ARRAY_SIZE(batch),
                                          claimed, MAX_ELEMENTS);
@@ -253,20 +282,51 @@ element_id_t transport_negotiate_id(int *n_total_out)
                                             (int)ARRAY_SIZE(batch) - got);
         transport_drain_claimed(claimed, MAX_ELEMENTS);
 #endif
+        for (int i = 0; i < MAX_ELEMENTS; i++) {
+            if (claimed[i] && !was_claimed[i]) {
+                any_claim     = true;
+                last_claim_ms = elapsed;
+            }
+        }
         for (int i = 0; i < got; i++) {
             if (batch[i] == own_nonce) {
                 continue;   /* own echo — nRF RPA does not suppress self-rx */
             }
             bool dup = false;
             for (int j = 0; j < n_peers; j++) {
-                if (peer_nonces[j] == batch[i]) { dup = true; break; }
+                if (peer_nonces[j] == batch[i]) {
+                    peer_heard_ms[j] = elapsed;
+                    dup = true;
+                    break;
+                }
             }
             if (!dup && n_peers < MAX_ELEMENTS) {
+                peer_heard_ms[n_peers] = elapsed;
                 peer_nonces[n_peers++] = batch[i];
             }
         }
 
         k_msleep(WM_CYCLE_MS);
+    }
+
+    /* Drop nonces last heard no later than the newest claim: their owners
+     * have switched to a claimed id and are counted in claimed[].  (A nonce
+     * heard in the same cycle as the claim is dropped too; a live
+     * co-booter is heard again during the settle extension.) */
+    if (any_claim) {
+        int kept = 0;
+        for (int i = 0; i < n_peers; i++) {
+            if (peer_heard_ms[i] > last_claim_ms) {
+                peer_nonces[kept]   = peer_nonces[i];
+                peer_heard_ms[kept] = peer_heard_ms[i];
+                kept++;
+            }
+        }
+        if (kept != n_peers) {
+            LOG_INF("auto_id: %d nonce(s) now claimed ids, not co-booting",
+                    n_peers - kept);
+        }
+        n_peers = kept;
     }
 
     int n_running = 0;

@@ -1,8 +1,7 @@
 /*
  * bse.c — Tapestry L6 Behavior Synthesis Engine
  *
- * See bse.h for the full interface contract and v1.0 feature scope (what's
- * open-core here vs. deliberately licensed-tier).
+ * See bse.h for the full interface contract and v1.0 feature scope.
  *
  * All positions are real 3D (x, y, z) throughout — see position_t (csm.h).
  * Achievement and DISPERSE's spacing check are true 3D Euclidean distance.
@@ -54,7 +53,7 @@
  * What this does NOT do:
  *   - Optimization across swarm (physics-aware planning, ML inference) —
  *     the EXCHANGE arc is a fixed geometric deconfliction rule, not a
- *     planner.  Licensed-tier scope, not a gap to fill here.
+ *     planner.  Out of scope for this implementation.
  *   - Path planning or obstacle avoidance.
  *   - Collective achievement aggregation: bse_goal_achieved() is own-goal
  *     only by design — the scope=all aggregation across peers is L7's

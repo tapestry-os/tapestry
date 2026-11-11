@@ -371,7 +371,7 @@ typedef struct {
  * element treats it as a REFINEMENT of its locally computed directive, not
  * a replacement for its script: choreo.c only steers by a remote directive
  * while remote directives stay fresh, and falls back to the local
- * open-core BSE the moment they go stale — see choreo.h's remote-directive
+ * BSE the moment they go stale — see choreo.h's remote-directive
  * section for the staleness/re-adoption constants and the degraded-mode
  * ladder.
  *

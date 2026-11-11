@@ -11,6 +11,9 @@ Usage
     --element-bin PATH  path to element zephyr.exe
                         (default: ../build/element/zephyr/zephyr.exe)
     --out FILE          telemetry CSV output path            (default: telemetry.csv)
+    --seed S            make the run reproducible: element k gets the
+                        native_sim random seed 100*S + k + 1 (default: none,
+                        so every element uses native_sim's fixed default seed)
 
 Available scenarios: default, flapping, sleep, asymmetric
     (see orchestrator/scenarios.py for definitions)
@@ -64,12 +67,23 @@ def parse_args():
                    help='Path to element zephyr.exe')
     p.add_argument('--out',          type=str,   default='telemetry.csv',
                    help='Telemetry CSV output path')
+    p.add_argument('--seed',         type=int,   default=None,
+                   help='Run seed S: element k gets native_sim seed '
+                        '100*S + k + 1. Without it, every element uses '
+                        "native_sim's fixed default seed, so all elements "
+                        'share one random sequence and repeated runs are '
+                        'identical.')
     return p.parse_args()
 
 
 # ── Process management ────────────────────────────────────────────────────────
 
-def spawn_elements(n: int, element_bin: str) -> list:
+def element_seed(run_seed: int, element_id: int) -> int:
+    """native_sim seed for one element of a seeded run (see --seed)."""
+    return 100 * run_seed + element_id + 1
+
+
+def spawn_elements(n: int, element_bin: str, seed: int | None = None) -> list:
     procs = []
     for i in range(n):
         env = {
@@ -78,8 +92,11 @@ def spawn_elements(n: int, element_bin: str) -> list:
             'ORCH_PORT':  str(ORCH_PORT),
         }
         log.info("spawning element %d (port %d)", i, ELEMENT_BASE_PORT + i)
+        argv = [element_bin]
+        if seed is not None:
+            argv.append(f'-seed={element_seed(seed, i)}')
         p = subprocess.Popen(
-            [element_bin],
+            argv,
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -103,7 +120,7 @@ def terminate_elements(procs: list):
 # ── Async main ────────────────────────────────────────────────────────────────
 
 async def async_main(args):
-    telemetry = TelemetryWriter(args.out)
+    telemetry = TelemetryWriter(args.out, seed=args.seed)
 
     async def on_metric(msg):
         telemetry.write(msg)
@@ -114,14 +131,15 @@ async def async_main(args):
     # Give the broker socket time to bind before elements try to connect
     await asyncio.sleep(0.3)
 
-    procs = spawn_elements(args.elements, args.element_bin)
+    procs = spawn_elements(args.elements, args.element_bin, args.seed)
 
     # Give elements time to initialize their sockets before the scenario fires
     await asyncio.sleep(1.0)
 
     log.info(
-        "simulation started — %d elements, scenario '%s', %.0f s",
+        "simulation started — %d elements, scenario '%s', %.0f s, seed %s",
         args.elements, args.scenario, args.duration,
+        args.seed if args.seed is not None else 'none (native_sim default)',
     )
 
     try:

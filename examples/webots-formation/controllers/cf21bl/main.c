@@ -206,8 +206,8 @@ int main(int argc, char **argv)
         /* ── Coordination tick (WM_CYCLE_MS cadence) ─────────────────── */
         gossip_drain(&wm, element_id);
 
-        /* Remote L6 directives (wire.h v5) — the licensed-tier failover
-         * path's element side. Fed in before wm_tick/scr_tick/choreo_tick,
+        /* Remote L6 directives (wire.h v5) — the element side of the
+         * remote-BSE failover path. Fed in before wm_tick/scr_tick/choreo_tick,
          * same ordering as tapestry-os/subsys/runtime/runtime.c's step 1b,
          * so choreo_tick (called below, inside FLIGHT_FLYING) ages a frame
          * received THIS cycle from zero. This example links gossip.c

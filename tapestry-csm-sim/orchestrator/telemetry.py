@@ -18,6 +18,10 @@ CSV columns
     degraded         1 if quorum lost (element below its threshold)
     confidence       proximity to quorum [0.0..1.0]; 1.0 = at or above quorum
     cycle_count      total world model cycles run by this element
+    mean_age_ms      mean age of active peer entries (ms)
+    mean_position_error  mean distance between believed and true peer positions
+    min_separation   closest peer distance this cycle
+    seed             the run's --seed, or empty if none was given
 """
 
 import csv
@@ -39,12 +43,14 @@ COLUMNS = [
     'mean_age_ms',
     'mean_position_error',
     'min_separation',
+    'seed',
 ]
 
 
 class TelemetryWriter:
-    def __init__(self, path: str):
+    def __init__(self, path: str, seed: int | None = None):
         self._path   = path
+        self._seed   = '' if seed is None else seed
         self._file   = open(path, 'w', newline='', buffering=1)
         self._writer = csv.DictWriter(self._file, fieldnames=COLUMNS,
                                       extrasaction='ignore')
@@ -57,6 +63,7 @@ class TelemetryWriter:
         row['wall_time_s'] = round(time.monotonic() - self._start, 3)
         row['quorum_held'] = int(row.get('quorum_held', False))
         row['degraded']    = int(row.get('degraded',    False))
+        row['seed']        = self._seed
         self._writer.writerow(row)
 
     def close(self):
