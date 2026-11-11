@@ -13,8 +13,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `examples/leak-sensor`: a fixed element whose button reports a leak as a
   shared fact. Robots running `leak-sensor.choreo.toml` wait at home, ring the
   sensor, and go home when it clears.
+- L4 simulator: `--seed` gives each run its own reproducible random walk and
+  is recorded in a new `seed` telemetry column. `reproduce_fig.sh` builds,
+  runs, and plots the architecture paper's CP-versus-AP figure.
+- Architecture paper v1.2 in `docs/`, replacing v1.1.
+
+### Changed
+- README rewritten around physical collectives, with a Choreo quickstart that
+  needs only Python. The L4 and L5 simulators have their own READMEs.
 
 ### Fixed
+- Auto-ID: a peer that finished negotiating during this element's window was
+  counted twice, once by its nonce and once by its claimed id, so a late
+  booter took an id one too high and over-counted the collective (seen on
+  BLE, where the controller keeps re-broadcasting the last discovery payload).
+  A nonce not heard again after the newest claim is now dropped, and the
+  window stays open briefly after each claim so live co-booters are heard.
 - `choreo_submit_tracks()` checks capabilities only on tracks this element's
   capabilities reach, so a capability filter can route an element past a track
   it could not run.

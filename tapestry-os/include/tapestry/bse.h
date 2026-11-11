@@ -5,7 +5,7 @@
  * ║  v1.0 FEATURE SCOPE                                                      ║
  * ║                                                                          ║
  * ║  This header defines the full L6 interface contract.  bse.c              ║
- * ║  implements, open-core (public):                                         ║
+ * ║  implements:                                                             ║
  * ║    ✓  Intent parsing — declarative goal → per-element behavioral spec    ║
  * ║    ✓  Task decomposition — FORM (CIRCLE/LINE/GRID vertex assignment),    ║
  * ║       MOVE (offset-preserving formation translation), CONVERGE           ║
@@ -320,8 +320,8 @@ typedef struct {
  *                     the EXCHANGE arc)
  *   MAINTAIN_SPRING — spring-field spacing (DISPERSE)
  *
- * Commercial BSE adds physics-corrected trajectories, obstacle avoidance,
- * force-feedback corrections, and model-predicted targets.
+ * Not produced here: physics-corrected trajectories, obstacle avoidance,
+ * force-feedback corrections, or model-predicted targets.
  */
 typedef enum {
     TAPESTRY_BSE_DIRECTIVE_IDLE            = 0,

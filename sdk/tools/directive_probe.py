@@ -2,8 +2,8 @@
 """
 directive_probe.py — broadcast wire-v5 directive frames at a live element.
 
-A stand-in for the (future, licensed) remote BSE host: streams
-TAPESTRY_MSG_DIRECTIVE datagrams over UDP so the OSS element-side path —
+A stand-in for a remote BSE host: streams
+TAPESTRY_MSG_DIRECTIVE datagrams over UDP so the element-side path —
 gossip_poll_directive()'s filter chain, choreo.c's debounced adoption,
 staleness fallback, and re-adoption — can be exercised end to end against
 tapestry-scr-hw on a networking board, with nothing but a laptop on the

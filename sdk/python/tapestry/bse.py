@@ -4,9 +4,9 @@ bse.py — Tapestry L6 Behavior Synthesis Engine (Python)
 Python mirror of tapestry-os/subsys/bse/bse.c for simulation and research
 (kept tick-for-tick equivalent — see the C file's module doc). Implements
 the intent-parser and task-decomposition tiers plus the feedback controller
-(achievement predicate). Deliberately out of the open-core tier (licensed):
-the physics-aware planner, ML inference runtime, and simulation bridge —
-except the EXCHANGE arc, a deliberately minimal deconfliction rule.
+(achievement predicate). Out of scope: a physics-aware planner and an ML
+inference runtime; the EXCHANGE arc is a deliberately minimal deconfliction
+rule, not a planner.
 
 Intent → directive mapping
 --------------------------
