@@ -13,7 +13,7 @@
 #include <webots/inertial_unit.h>
 
 /* Physical calibration — approximate, not a transplant of hardware's
- * exact non-linear motor curve (see cutebot-formation/src/formation.h's
+ * exact non-linear motor curve (see element/cutebot/src/formation.h's
  * DEMO_MAX_SPEED comment for that curve).
  *
  * WHEEL_RADIUS_M / WHEEL_TRACK_M are THIS PROTO's actual simulated wheel

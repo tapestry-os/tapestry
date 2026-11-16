@@ -31,7 +31,7 @@ robot: a lost chunk is marked in place, and a partial line is flushed,
 marked, after TEXT_FLUSH_S rather than held.
 
 Packet formats: tapestry-os/include/tapestry/wire.h (gossip, facts) and
-examples/cutebot-formation/src/ble_debug.h / ble_debug.c (debug).
+examples/element/cutebot/src/ble_debug.h / ble_debug.c (debug).
 """
 
 import argparse

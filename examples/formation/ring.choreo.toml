@@ -4,8 +4,8 @@
 # the show.  Regenerate the committed header afterwards:
 #
 #   python3 tapestry/sdk/tools/choreoc.py \
-#       tapestry/examples/cutebot-formation/ring.choreo.toml \
-#       -o tapestry/examples/cutebot-formation/src/choreo_script.h
+#       tapestry/examples/formation/ring.choreo.toml \
+#       -o tapestry/examples/element/cutebot/src/choreo_script.h
 #
 # Units are this app's abstract [0, WORLD_SIZE] world (WORLD_SIZE=100,
 # csm.h), NOT metres — parse_length_m() passes bare numbers through

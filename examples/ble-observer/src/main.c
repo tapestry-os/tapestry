@@ -50,7 +50,7 @@
 
 #define DEBUG_KIND_STATUS 0x10u
 #define DEBUG_KIND_TEXT   0x11u
-#define DEBUG_PAYLOAD_LEN 27u    /* examples/cutebot-formation/src/ble_debug.h */
+#define DEBUG_PAYLOAD_LEN 27u    /* examples/element/cutebot/src/ble_debug.h */
 
 #define STATS_PERIOD_MS 1000
 

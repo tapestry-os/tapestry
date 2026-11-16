@@ -21,7 +21,7 @@ config DEMO_MODE_CHOREO
 
 	  ONE BINARY for all drones: element IDs are negotiated at boot over
 	  the radio (transport_negotiate_id — same auto-ID protocol as
-	  cutebot-formation), so no per-drone build flags are needed.
+	  element/cutebot), so no per-drone build flags are needed.
 
 config DEMO_MODE_SHOWCASE
 	bool "Legacy showcase (L4 spring field, per-drone builds)"

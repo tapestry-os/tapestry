@@ -1,7 +1,7 @@
 mainmenu "Tapestry cutebot-formation"
 
 source "Kconfig.zephyr"
-rsource "../../tapestry-os/subsys/transport/Kconfig"
+rsource "../../../tapestry-os/subsys/transport/Kconfig"
 
 choice DEMO_MODE
 	prompt "Demo mode"
@@ -24,8 +24,8 @@ config DEMO_MODE_CHOREO
 	  re-running the tool and rebuilding:
 
 	    python3 sdk/tools/choreoc.py \
-	        examples/cutebot-formation/ring.choreo.toml \
-	        -o examples/cutebot-formation/src/choreo_script.h
+	        examples/formation/ring.choreo.toml \
+	        -o examples/element/cutebot/src/choreo_script.h
 
 	  ONE BINARY for all robots — element IDs are negotiated at boot over
 	  BLE (transport_negotiate_id).

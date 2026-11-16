@@ -5,8 +5,8 @@
 # re-balance into an equilateral triangle around the same spot.
 #
 #   python3 tapestry/sdk/tools/choreoc.py \
-#       tapestry/examples/cutebot-formation/leak.choreo.toml \
-#       -o tapestry/examples/cutebot-formation/src/choreo_script.h
+#       tapestry/examples/leak/leak.choreo.toml \
+#       -o tapestry/examples/element/cutebot/src/choreo_script.h
 #
 # Units are this app's abstract [0, WORLD_SIZE] world, same as the others.
 #

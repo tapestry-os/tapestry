@@ -2,9 +2,9 @@
  * main.c — ring.choreo.toml on a simulated Cutebot (Webots), the cutebot
  * substrate for the examples/webots-formation pattern.
  *
- * Webots counterpart to examples/cutebot-formation's DEMO_MODE_CHOREO
+ * Webots counterpart to examples/element/cutebot's DEMO_MODE_CHOREO
  * swarm branch: the exact same generated choreo_script.h (from
- * cutebot-formation's own ring.choreo.toml, via sdk/tools/choreoc.py)
+ * element/cutebot's own ring.choreo.toml, via sdk/tools/choreoc.py)
  * drives the same L4/L6/L7 stack (world_model.c/bse.c/choreo.c) and the
  * same L3 gossip framing (gossip.c) — see ../../README.md for the
  * general pattern and ../cf21bl/main.c for the sibling substrate this
@@ -64,13 +64,13 @@
  * matches hardware cadence, not an artificially fast simulation rate. */
 
 /* This script only ever needs one fresh partner to be HEALTHY — same
- * threshold cutebot-formation's real Kconfig default and
+ * threshold element/cutebot's real Kconfig default and
  * ../cf21bl/main.c's literal substitution both use. */
 #define QUORUM_MIN    1
 #define QUORUM_TARGET 1
 
 /* Held-recovery window for scr_tick()'s quorum_state — see ../cf21bl/
- * main.c's identical constant and cutebot-formation/src/main.c's
+ * main.c's identical constant and element/cutebot/src/main.c's
  * QUORUM_UP_MS for the shared rationale (a LOST -> healthy recovery must
  * be SUSTAINED, not instantaneous, before it's reported; loss itself
  * stays immediate). */
@@ -81,7 +81,7 @@
  * booting early doesn't start driving into a partial formation while a
  * later one is still starting up — the exact mechanism symptom #1 (id=0
  * moving before its peers finished this wait) needs to be inspected
- * against. Same cap as cutebot-formation/src/main.c's DEMO_SYNC_GRACE_MS. */
+ * against. Same cap as element/cutebot/src/main.c's DEMO_SYNC_GRACE_MS. */
 #define DEMO_SYNC_GRACE_MS 4000u
 
 /* World-unit <-> Webots-meters conversion. ring.choreo.toml and every
@@ -242,7 +242,7 @@ int main(int argc, char **argv)
         bool quorum_up = scr.quorum_state != SCR_QUORUM_LOST;
 
         /* HARD_RT gossip on the quorum-loss edge — same idiom as
-         * ../cf21bl/main.c and cutebot-formation/src/main.c. */
+         * ../cf21bl/main.c and element/cutebot/src/main.c. */
         scr_abort_state_t abort_state = scr_get_abort_state(&scr);
         if (abort_state == SCR_ABORT_TRIGGERED &&
             last_abort_state != SCR_ABORT_TRIGGERED) {

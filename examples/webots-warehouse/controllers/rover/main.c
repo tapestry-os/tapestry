@@ -198,7 +198,7 @@ int main(int argc, char **argv)
      * SCR_CAP_ABS_POSITION is an honest claim on this platform: position
      * comes from a Webots GPS, which is real absolute ground truth. That is
      * what lets the scripts' frame = "absolute" targets mean the same thing
-     * to every element. Contrast examples/cutebot-formation, whose elements
+     * to every element. Contrast examples/element/cutebot, whose elements
      * declare the same capability on top of dead reckoning from a shared
      * seed formula, and whose formation therefore drifts off-center over a
      * long mission.

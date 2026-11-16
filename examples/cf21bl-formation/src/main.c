@@ -5,7 +5,7 @@
  *
  *   DEMO_MODE_CHOREO (default) — the L5/L6/L7 path.  ONE BINARY for all
  *     drones: element IDs are negotiated at boot (transport_negotiate_id,
- *     same auto-ID protocol as cutebot-formation).  A real L5 SCR (see
+ *     same auto-ID protocol as element/cutebot).  A real L5 SCR (see
  *     scr_init()/scr_tick() below) drives quorum/role/task_slot/abort from
  *     the actual world model — no synthetic quorum.  A declarative L7
  *     Choreo script drives the flight through the L6 BSE:

@@ -3,7 +3,7 @@
  *
  * Choreo: "leak-sensor" (2 tracks, §7)
  * Regenerate after editing the script file:
- *   python3 tapestry/sdk/tools/choreoc.py tapestry/examples/cutebot-formation/leak-sensor.choreo.toml -o tapestry/examples/leak-sensor/src/choreo_script.h
+ *   python3 tapestry/sdk/tools/choreoc.py tapestry/examples/leak/leak-sensor.choreo.toml -o tapestry/examples/element/stationary/src/choreo_script.h
  *
  * Every step is time-bounded by construction (choreoc requires it).  An
  * element runs exactly one track at a time, chosen by the first filter it

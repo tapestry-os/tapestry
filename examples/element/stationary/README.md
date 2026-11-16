@@ -3,7 +3,7 @@
 A dev board placed on the Cutebot board stands in for a fixed leak
 detector. It never moves. When someone presses its button it reports a
 leak, and the robots running
-[`leak-sensor.choreo.toml`](../cutebot-formation/leak-sensor.choreo.toml)
+[`leak-sensor.choreo.toml`](../../leak/leak-sensor.choreo.toml)
 form a ring around it.
 
 ## How the robots understand it
@@ -59,7 +59,7 @@ Builds in the Ambiq workspace (see
 `tapestry-os/boards/apollo330mP_evb/README.md`), from this checkout:
 
 ```sh
-west build -b apollo330mP_evb -p always path/to/tapestry/examples/leak-sensor \
+west build -b apollo330mP_evb -p always path/to/tapestry/examples/element/stationary \
     -- -DCONFIG_LEAK_SENSOR_X=70 -DCONFIG_LEAK_SENSOR_Y=70
 west flash
 ```
@@ -73,7 +73,7 @@ Add `boards/<board>.conf` with the BLE settings in
 `boards/apollo330mP_evb.conf`: extended advertising and two advertising
 sets. A board whose controller runs in the application (nRF52/nRF54L)
 also needs the controller buffer sizes from
-`examples/cutebot-formation/boards/bbc_microbit_v2.conf`
+`examples/element/cutebot/boards/bbc_microbit_v2.conf`
 (`CONFIG_BT_CTLR_ADV_DATA_LEN_MAX` / `SCAN_DATA_LEN_MAX`). An nRF5340 DK
 needs the network-core controller image too, as `examples/ble-observer`
 builds it. None of these is done yet.
@@ -84,8 +84,8 @@ builds it. None of these is done yet.
 always run the same one:
 
 ```sh
-python3 tapestry/sdk/tools/choreoc.py tapestry/examples/cutebot-formation/leak-sensor.choreo.toml \
-    -o tapestry/examples/leak-sensor/src/choreo_script.h
+python3 tapestry/sdk/tools/choreoc.py tapestry/examples/leak/leak-sensor.choreo.toml \
+    -o tapestry/examples/element/stationary/src/choreo_script.h
 ```
 
 Regenerate it whenever the `.toml` changes, and rebuild both.

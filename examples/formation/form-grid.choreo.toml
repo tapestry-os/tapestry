@@ -2,7 +2,7 @@
 # to change it.  Regenerate the committed header afterwards:
 #
 #   python3 tapestry/sdk/tools/choreoc.py \
-#       tapestry/examples/cutebot-formation/form-grid.choreo.toml
+#       tapestry/examples/formation/form-grid.choreo.toml
 #
 # Coordinate-free start: hold references each robot's own current station
 # (wherever compute_start_pos() placed it — see main.c), not a fixed point.

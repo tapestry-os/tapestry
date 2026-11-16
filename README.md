@@ -47,7 +47,7 @@ python3 sdk/tools/choreo_sim.py --simulate \
 ```
 
 This runs four synthetic elements through `change-partners`, the same station-swap Choreo that flies
-on real quadrotors. Swap in `examples/cutebot-formation/ring.choreo.toml` to see the ground robots'
+on real quadrotors. Swap in `examples/formation/ring.choreo.toml` to see the ground robots'
 ring. A Choreo looks like this:
 
 ```toml
@@ -83,8 +83,8 @@ loads the same file for simulation, and both produce identical step sequences. S
 | Platform | Radio | What it shows | Example |
 |---|---|---|---|
 | Crazyflie 2.1 Brushless quadrotors | Point-to-point radio, lighthouse positioning | Station swap and landing, flown on hardware | [`cf21bl-formation`](examples/cf21bl-formation/README.md) |
-| micro:bit V2 + Cutebot / Cutebot Pro ground robots | BLE | Ring that re-forms when a robot leaves and returns; grid formation | [`cutebot-formation`](examples/cutebot-formation/README.md) |
-| Ambiq Apollo330 EVB as a fixed leak sensor, with the ground robots | BLE | A button press publishes a shared fact; robots ring the leak, then return home when it is cleared | [`leak-sensor`](examples/leak-sensor/README.md) |
+| micro:bit V2 + Cutebot / Cutebot Pro ground robots | BLE | Ring that re-forms when a robot leaves and returns; grid formation | [`element/cutebot`](examples/element/cutebot/README.md) |
+| Ambiq Apollo330 EVB as a fixed leak sensor, with the ground robots | BLE | A button press publishes a shared fact; robots ring the leak, then return home when it is cleared | [`leak-sensor`](examples/element/stationary/README.md) |
 | Webots simulation | Simulated | The same unmodified L3–L7 stack in a physics simulator: formations, and eight warehouse robots compared against a central coordinator | [`webots-formation`](examples/webots-formation/README.md), [`webots-warehouse`](examples/webots-warehouse/README.md) |
 | nRF5340 DK | BLE (listen only) | Passive observer that records every frame from a swarm on one clock | [`ble-observer`](examples/ble-observer/README.md) |
 
@@ -148,7 +148,7 @@ The SDK needs only Python. From the repository root:
 
 ```bash
 pytest sdk/tests                                   # SDK test suite
-python3 sdk/tools/choreoc.py examples/cutebot-formation/ring.choreo.toml   # Choreo -> C header
+python3 sdk/tools/choreoc.py examples/formation/ring.choreo.toml   # Choreo -> C header
 python3 sdk/tools/choreoc.py --check               # check committed headers are up to date
 ```
 

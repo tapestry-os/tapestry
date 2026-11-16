@@ -1,15 +1,15 @@
 # leak-sensor.choreo.toml — "the sensor calls, the robots cordon it": a
-# stationary leak sensor (examples/leak-sensor — an EVB placed on the board)
+# stationary leak sensor (examples/element/stationary — an EVB placed on the board)
 # sits among four parked robots.  Nobody moves until someone presses the
 # sensor's button; then all four robots form a circle around the sensor.
 # Power one robot off and the other three re-balance into a triangle.
 #
 #   python3 tapestry/sdk/tools/choreoc.py \
-#       tapestry/examples/cutebot-formation/leak-sensor.choreo.toml \
-#       -o tapestry/examples/cutebot-formation/src/choreo_script.h
+#       tapestry/examples/leak/leak-sensor.choreo.toml \
+#       -o tapestry/examples/element/cutebot/src/choreo_script.h
 #   python3 tapestry/sdk/tools/choreoc.py \
-#       tapestry/examples/cutebot-formation/leak-sensor.choreo.toml \
-#       -o tapestry/examples/leak-sensor/src/choreo_script.h
+#       tapestry/examples/leak/leak-sensor.choreo.toml \
+#       -o tapestry/examples/element/stationary/src/choreo_script.h
 #
 # ONE script, every element: the robots and the sensor both run it, and each
 # picks its track by its own capabilities.  The robots have locomotion and

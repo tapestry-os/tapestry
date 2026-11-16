@@ -14,9 +14,9 @@ It records three kinds of traffic:
   records plus a digest of its fact table — sent in short bursts on their
   own extended advertising set, paced by Trickle.
 - **Debug telemetry**: the legacy advertising set that
-  `examples/cutebot-formation` adds when built with
+  `examples/element/cutebot` adds when built with
   `-DEXTRA_CONF_FILE=ble_debug.conf`. It carries status packets and a log text
-  stream (`examples/cutebot-formation/src/ble_debug.h`).
+  stream (`examples/element/cutebot/src/ble_debug.h`).
 
 The DK only filters and timestamps. All decoding happens on the host in
 `tools/observer_log.py`, so a wire format change needs a script update,

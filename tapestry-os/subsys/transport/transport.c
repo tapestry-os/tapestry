@@ -373,7 +373,7 @@ void transport_get_negotiation_stats(uint32_t *beacons_tx,
 /* ── Isolated-boot self-healing recovery ─────────────────────────────────── */
 /*
  * See transport.h for the full contract.  Lifted from cf21bl-formation's
- * main.c (the only place this existed before) so cutebot-formation — which
+ * main.c (the only place this existed before) so element/cutebot — which
  * had NO recovery at all, staying isolated permanently until power-cycled —
  * gets it too, without a second copy to drift out of sync with the first.
  */

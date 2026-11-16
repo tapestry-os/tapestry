@@ -5,7 +5,7 @@ EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/project
 EXTERNPROTO "../protos/CutebotRover.proto"
 EXTERNPROTO "../protos/ChessboardFloor.proto"
 
-# ring_cutebot.wbt — Tapestry ring.choreo.toml (examples/cutebot-formation's
+# ring_cutebot.wbt — Tapestry ring.choreo.toml (examples/element/cutebot's
 # script, unmodified logic) on 4 simulated Cutebots. Same L3-L7 stack as
 # real Cutebot hardware -- see ../README.md and
 # ../controllers/cutebot/main.c's header comment for what this harness is
@@ -35,7 +35,7 @@ EXTERNPROTO "../protos/ChessboardFloor.proto"
 
 WorldInfo {
   info [
-    "Tapestry ring.choreo.toml (examples/cutebot-formation's script,"
+    "Tapestry ring.choreo.toml (examples/element/cutebot's script,"
     "unmodified logic) on 4 simulated Cutebots. Same L3-L7 stack as real"
     "Cutebot hardware -- see ../README.md and"
     "../controllers/cutebot/main.c."
@@ -82,7 +82,7 @@ TexturedBackgroundLight {
 # chessboard's proportions at this world's METERS_PER_UNIT=0.03 scale:
 # (8 + 2*1) squares * 0.3 m = 3.0 x 3.0 m total, 2.4 x 2.4 m checkered
 # interior -- see ChessboardFloor.proto's header for the derivation and
-# ../../cutebot-formation/src/formation.h's "Arena scale" comment for the
+# ../../element/cutebot/src/formation.h's "Arena scale" comment for the
 # real-board measurement it mirrors. Colors are an unmeasured placeholder.
 ChessboardFloor {
 }
@@ -90,7 +90,7 @@ ChessboardFloor {
 # 4 robots on a ring, radius 10 abstract units (== ring.choreo.toml's
 # opening HOLD placement, before the FORM step re-spaces them), placed in
 # ID order going counterclockwise (0/90/180/270 deg) -- same cardinal
-# formula cutebot-formation/src/main.c's compute_start_pos() uses,
+# formula element/cutebot/src/main.c's compute_start_pos() uses,
 # converted through METERS_PER_UNIT=0.03 (see
 # ../controllers/cutebot/main.c). ring.choreo.toml's FORM step uses
 # frame="absolute" around a fixed center, with each vertex assigned from

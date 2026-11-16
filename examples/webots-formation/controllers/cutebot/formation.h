@@ -1,7 +1,7 @@
 /*
  * formation.h — Cutebot Choreo target tracking, trimmed for Webots
  *
- * Trimmed from examples/cutebot-formation/src/formation.h: keeps only
+ * Trimmed from examples/element/cutebot/src/formation.h: keeps only
  * demo_track_target (Choreo-mode turn-then-drive differential-drive
  * tracking) and its supporting types/constants — demo_compute_drive
  * (showcase-mode spring field), demo_drive_straight (motion-primitive
@@ -39,7 +39,7 @@
 #include <tapestry/substrate.h>
 
 /* ── Arena scale ─────────────────────────────────────────────────────────
- * Reused verbatim from cutebot-formation/src/formation.h's hardware
+ * Reused verbatim from element/cutebot/src/formation.h's hardware
  * calibration (measured chessboard, 2026-09-08). This is purely an
  * abstract-unit quantity (feeds DEMO_ARENA_FENCE_MARGIN below) — it has
  * no relationship to Webots' own rendered arena size. */
@@ -50,7 +50,7 @@
 #define DEMO_MM_PER_UNIT   (DEMO_ARENA_MM / WORLD_SIZE)
 #define DEMO_MM(mm)        ((mm) / DEMO_MM_PER_UNIT)
 
-/* See cutebot-formation/src/formation.h's DEMO_ARENA_FENCE_MARGIN doc for
+/* See element/cutebot/src/formation.h's DEMO_ARENA_FENCE_MARGIN doc for
  * the full rationale (command-level containment, distinct from the
  * position-estimate clamp inside csm.h). */
 #ifndef DEMO_ARENA_FENCE_MARGIN
@@ -58,7 +58,7 @@
 #endif
 
 /* ── Choreo target-tracking tuning ──────────────────────────────────────
- * Values unchanged from cutebot-formation/src/formation.h — see that
+ * Values unchanged from element/cutebot/src/formation.h — see that
  * file for the full derivation/history of each constant (in particular
  * DEMO_TRACK_MIN_SEP/EMERGENCY_K/REPEL_DEADBAND's doc explaining the
  * two real collision-safety bugs this session's converge-test found and
@@ -96,7 +96,7 @@ void demo_odometry_init(demo_odometry_t *odo, float x, float y);
  * vertex or a HOLD step's captured station. Turn-then-drive
  * differential-drive law with a trapezoidal approach profile and an
  * emergency-repulsion backstop against any fresh peer closer than
- * DEMO_TRACK_MIN_SEP. See cutebot-formation/src/formation.h's doc for
+ * DEMO_TRACK_MIN_SEP. See element/cutebot/src/formation.h's doc for
  * the full behavioral description — unmodified here.
  */
 void demo_track_target(const world_model_t *wm,

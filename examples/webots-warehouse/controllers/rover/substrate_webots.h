@@ -48,7 +48,7 @@ void substrate_webots_step(double dt);
 /* Ground-truth pose from the last substrate_webots_step() — Webots GPS and
  * InertialUnit readings.
  *
- * Unlike examples/cutebot-formation (whose "absolute position" is
+ * Unlike examples/element/cutebot (whose "absolute position" is
  * dead reckoning from an ID-derived seed, and drifts), this is a real
  * absolute sensor. That is what makes this example's SCR_CAP_ABS_POSITION
  * claim and its scripts' frame = "absolute" targets honest rather than a
