@@ -30,6 +30,7 @@ if(CONFIG_DEMO_MODE_CHOREO)
         ${TAPESTRY_OS_ROOT}/subsys/scr/scr.c
         ${TAPESTRY_OS_ROOT}/subsys/bse/bse.c
         ${TAPESTRY_OS_ROOT}/subsys/choreo/choreo.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/../ground/ground_element.c   # the choreo runtime loop
     )
     target_include_directories(app PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../sdk/include   # <tapestry/choreo.h>

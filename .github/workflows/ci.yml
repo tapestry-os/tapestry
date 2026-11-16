@@ -176,7 +176,7 @@ jobs:
         run: ./tapestry/examples/cf21bl-formation/build/test-formation/zephyr/zephyr.exe
 
       # ── element/cutebot formation field + choreo script ───────────────
-      # Same shape as cf21bl-formation's suite above: demo_track_target()'s
+      # Same shape as cf21bl-formation's suite above: ground_track_target()'s
       # go-to-point law (arrival snap, trapezoidal approach, the exact-180-
       # degree-behind reverse case, emergency repulsion) plus the
       # hold->form(grid)->hold script end-to-end, driven through real
@@ -196,6 +196,24 @@ jobs:
       - name: Run element/cutebot formation-field + choreo unit tests
         working-directory: ${{ github.workspace }}
         run: ./tapestry/examples/element/cutebot/build/test-formation/zephyr/zephyr.exe
+
+      # ── element/ground runtime loop ─────────────────────────────────────
+      # The Choreo loop every wheeled element shares (ground_element.c):
+      # start barrier, discovery -> TARGET fact -> stop -> ring, single-
+      # finder suppression, quorum loss. Real L4-L7 code with the leak
+      # script, which the build compiles from leak.choreo.toml, and a stub
+      # transport. Native_sim.
+
+      - name: Build element/ground runtime-loop unit tests
+        working-directory: ${{ github.workspace }}
+        run: |
+          west build -b native_sim/native/64 \
+            --build-dir tapestry/examples/element/ground/build/test-element \
+            tapestry/examples/element/ground/tests
+
+      - name: Run element/ground runtime-loop unit tests
+        working-directory: ${{ github.workspace }}
+        run: ./tapestry/examples/element/ground/build/test-element/zephyr/zephyr.exe
 
       # ── cf21bl motor mixing ─────────────────────────────────────────────
       # Existing ztest suite (uniform-reduction saturation, yaw signs);

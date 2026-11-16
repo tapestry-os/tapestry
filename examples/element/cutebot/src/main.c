@@ -80,10 +80,9 @@
 #ifdef CONFIG_DEMO_MODE_CHOREO
 #include <tapestry/scr.h>      /* real L5 quorum */
 #include <tapestry/choreo.h>
-/* The show itself. GENERATED from one of ../{ring,leak,spill}.choreo.toml
- * (the file to edit) by sdk/tools/choreoc.py — see the regeneration command in its
- * banner. */
-#include "choreo_script.h"
+/* The show itself, choreo_script.h — GENERATED from one of the scripts in
+ * examples/formation/ or examples/leak/ by sdk/tools/choreoc.py — is
+ * compiled into element/ground/ground_element.c, which runs it. */
 #endif
 #if defined(CONFIG_CUTEBOT_VARIANT_PRO)
 /* Cutebot Pro: motor/encoder/LED/line-sensor are all one I2C peripheral —
@@ -106,25 +105,19 @@
 #endif
 
 #include "formation.h"
+#include "ground_config.h"
+#ifdef CONFIG_DEMO_MODE_CHOREO
+#include "ground_element.h"   /* element/ground: the choreo runtime loop */
+#endif
 #ifdef CONFIG_DEMO_BLE_DEBUG
 #include "ble_debug.h"
 #endif
 
 LOG_MODULE_REGISTER(demo, LOG_LEVEL_INF);
 
-/* A log line that is also a debug EVENT: with CONFIG_DEMO_BLE_DEBUG it is
- * mirrored into the wireless text stream (ble_debug.h) for untethered
- * runs. Kept to state changes — the 1 Hz trace stays serial-only (the
- * status packet carries its numbers). */
-#ifdef CONFIG_DEMO_BLE_DEBUG
-#define DEMO_EVT(level, ...)                 \
-    do {                                     \
-        LOG_##level(__VA_ARGS__);            \
-        ble_debug_printf(__VA_ARGS__);       \
-    } while (0)
-#else
-#define DEMO_EVT(level, ...) LOG_##level(__VA_ARGS__)
-#endif
+/* A log line that is also a debug EVENT (mirrored to the BLE debug stream
+ * with CONFIG_DEMO_BLE_DEBUG) — defined once, in ground_config.h. */
+#define DEMO_EVT GROUND_EVT
 
 #define M_PI_F       3.14159265f
 
@@ -214,8 +207,9 @@ static __maybe_unused uint32_t demo_hw_id(void)
 #endif
 
 /*
- * Convergence hold, shared by the swarm branch and
- * DEMO_MODE_CONVERGE_TEST: wait until fresh peers actually show up in
+ * Convergence hold for DEMO_MODE_CONVERGE_TEST — the same barrier the
+ * choreo branch runs through ground_element_barrier_step(), with the same
+ * timings (element/ground/ground_element.c, GROUND_SYNC_*): wait until fresh peers actually show up in
  * the world model (a real gossip frame received and not yet stale)
  * before starting to move — successful auto-ID negotiation alone does
  * NOT mean that has happened yet.
@@ -263,35 +257,8 @@ static __maybe_unused uint32_t demo_hw_id(void)
 #define DEMO_SYNC_LOG_INTERVAL_MS 2000u
 #define DEMO_SYNC_SETTLE_MS       800u
 
-#ifdef CONFIG_DEMO_MODE_CHOREO
-/* Quorum-recovery hold, fed to scr_set_quorum_hold_ms() below — requires
- * a LOST -> >=DEGRADED recovery to be SUSTAINED before scr_tick() reports
- * it, filtering a single lucky gossip frame from flickering quorum up for
- * one cycle (see scr_set_quorum_hold_ms()'s own doc for the full
- * semantics). Same value cf21bl-formation and webots-formation use
- * (flight-tested there, 2026-07-19 flight 2) — kept as the best available
- * starting point for BLE gossip timing here too, NOT independently tuned
- * against real Cutebot/BLE loss rates (see this file's top-of-file
- * note on the 2026-08-24 run). */
-#define QUORUM_UP_MS 2000
-
-/*
- * ONE finder or MANY?  A script that reads finds as shared facts
- * (leak.choreo.toml — choreoc emits CHOREO_USES_LANDMARKS) wants one marker
- * and one ring: once a TARGET fact is held a robot IGNORES its own dark hits.
- * Without this, a robot that pops up while braking or backing away (a
- * lifted reflectance sensor sees no surface, which reads as IR-dark — see
- * ground_discovery_in_safe_zone()) would latch and stop dead mid-ring.  A
- * second find within FACT_MERGE_RADIUS_TARGET of the first is merged into
- * it by L4 anyway (wm_fact_publish() reuses it); this gate keeps the robot
- * from stopping for it.  A per-robot script (spill.choreo.toml) wants the
- * opposite: EVERY robot that crosses the target stops on its own edge, so
- * nothing is suppressed there.
- */
-#if defined(CHOREO_USES_DISCOVERY) && defined(CHOREO_USES_LANDMARKS)
-#define DEMO_DISCOVERY_SINGLE_FINDER 1
-#endif
-#endif /* CONFIG_DEMO_MODE_CHOREO */
+/* The choreo branch's quorum hold and single-finder rule live in
+ * element/ground/ground_element.c with the rest of its loop. */
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 
@@ -332,7 +299,7 @@ static void compute_start_pos(element_id_t id, int n_total,
  * auto-ID's n_total, so counting it here would release the barrier one
  * robot early.
  */
-static int demo_fresh_robot_peers(const world_model_t *wm)
+static __maybe_unused int demo_fresh_robot_peers(const world_model_t *wm)
 {
     int fresh = 0;
     for (int i = 0; i < MAX_ELEMENTS; i++) {
@@ -1348,230 +1315,37 @@ int main(void)
     ble_debug_init();
 #endif
 
-    int n_total;
-    element_id_t element_id = transport_negotiate_id(&n_total);
-
-    if (n_total < 2) {
-        /* Auto-ID heard nobody. Since hex files are flashed to USB mass
-         * storage sequentially, staggered reboots are the NORMAL case
-         * here, not a rare fault — without recovery this robot would sit
-         * isolated permanently (red headlights, no motion, Choreo frozen
-         * on quorum loss) until power-cycled by hand. See transport_
-         * negotiate_id_retry()'s doc for the two ways this resolves; no
-         * solo-allowed escape hatch here (unlike cf21bl-formation) since a
-         * grid formation with one missing robot is a visibly different
-         * demo, not a silent degradation worth shipping quietly. */
-        DEMO_EVT(ERR, "id=%u auto-ID heard NO peers — grounded self-healing "
-                 "recovery (renegotiates until a peer is found)",
-                 (unsigned)element_id);
-        substrate_set_signal(SUBSTRATE_SIGNAL_FAILED);
-
-        element_id = transport_negotiate_id_retry(element_id, &n_total);
-
-        DEMO_EVT(WRN, "id=%u recovered — n_total=%d, proceeding",
-                 (unsigned)element_id, n_total);
-        substrate_set_signal(SUBSTRATE_SIGNAL_ACTIVE);
-    }
+    /* The element runtime (element/ground/ground_element.h): auto-ID, world
+     * model, L5 quorum, the Choreo script, the start barrier and the
+     * per-tick choreo/discovery/tracking logic. This file supplies the
+     * Cutebot parts: start pose, odometry, line sensors, motors, telemetry. */
+    static ground_element_t g;
+    ground_element_negotiate(&g);
+    element_id_t element_id = g.id;
 #ifdef CONFIG_DEMO_BLE_DEBUG
     ble_debug_set_id((uint8_t)element_id);
 #endif
 
-    /*
-     * Announce the negotiated id BEFORE compute_start_pos() seeds this
-     * robot's position/heading from it and broadcasts that seed as
-     * ground truth (own_state below) — placement has to happen while
-     * the id is still just a blink pattern, not after.  This replaces
-     * the old "place all four by compass heading before power-on, then
-     * separately identify one robot over serial and sticker it" flow —
-     * id is unknowable before boot (FICR nonce rank), so that flow
-     * required a one-time-per-robot calibration step done in advance.
-     * Now: power on all four together, watch each one blink its own id
-     * (element_id + 1 white flashes, repeated), and place/orient each
-     * while it's blinking. See the README's placement table for which
-     * heading each id faces. */
-    substrate_identify(element_id);
-
     float sx, sy, shead;
-    compute_start_pos(element_id, n_total, &sx, &sy, &shead);
+    compute_start_pos(element_id, g.n_total, &sx, &sy, &shead);
 
     LOG_INF("Demo — element %u  start (%.1f, %.1f)  heading=%.2f rad  target_spacing=%.1f",
             (unsigned)element_id, (double)sx, (double)sy,
             (double)shead, (double)DEMO_TARGET_SPACING);
 
-    element_state_t own_state = {0};
-    own_state.id          = element_id;
-    own_state.orientation = orientation_identity();  /* ground rover, no attitude sensing */
-    own_state.position.x  = sx;
-    own_state.position.y  = sy;
-
-    transport_send(&own_state, TAPESTRY_QOS_SOFT_RT);
-
-    world_model_t wm;
-    wm_init(&wm, element_id, &own_state, 0.0f);   /* pure AP — never freeze */
-
     demo_odometry_t odo;
     demo_odometry_init(&odo, sx, sy);
     odo.heading = shead;
 
-#ifdef CONFIG_I2C
-    /* Discovery detection (leak/spill) — see formation.h.
-     * Declared unconditionally on CONFIG_I2C (not gated on
-     * CONFIG_DEMO_GRID_CORRECTION, which only concerns drift correction):
-     * discovery has no dependency on grid correction at all. */
-    ground_discovery_t discovery;
-    ground_discovery_init(&discovery);
-#if defined(CHOREO_USES_DISCOVERY) && !defined(DEMO_DISCOVERY_SINGLE_FINDER)
-    /* Every robot's own crossing of a thin outline target counts (spill):
-     * one entry edge is enough, no multi-poll confirmation. */
-    discovery.confirm_polls = 1u;
-#endif
-#ifdef CHOREO_USES_LANDMARKS
-    /* The script step this robot discovered on, and ticks since the script
-     * left it — see the stop-on-discovery block in the loop. */
-    int      discovery_step           = -1;
-    uint32_t discovery_released_ticks = 0u;
-    /* A find not yet in the fact table: wm_fact_publish() refuses until
-     * the table has synced with a peer (FACT_SYNC_TIMEOUT_MS), so it is
-     * retried every tick until it lands. */
-    bool       target_pending = false;
-    position_t target_at      = {0};
-#endif
-#endif
-
-    /* Real L5 SCR. quorum_min/quorum_target default to 1/1 (Kconfig) —
-     * this script only ever needs one fresh peer, same threshold
-     * cf21bl-formation and webots-formation use for the same reason.
-     * SCR_CAP_ACTUATOR satisfies the script's CHOREO_CAP_LOCOMOTION
-     * requirement. SCR_CAP_ABS_POSITION satisfies FORM's derived
-     * CHOREO_CAP_ABS_POSITION requirement (frame=absolute) — see
-     * ring.choreo.toml's own comment for why this is an honest but
-     * weaker claim than cf21bl-formation's real lighthouse fix: cutebot's
-     * "absolute position" is dead reckoning from compute_start_pos()'s
-     * shared seed formula, not a real absolute sensor, and drifts over a
-     * long mission. */
-    scr_state_t scr;
-    scr_init(&scr, element_id,
-        (uint8_t)CONFIG_TAPESTRY_QUORUM_MIN,
-        (uint8_t)CONFIG_TAPESTRY_QUORUM_TARGET,
-        SCR_CAP_ACTUATOR | SCR_CAP_ABS_POSITION);
-    scr_set_quorum_hold_ms(&scr, QUORUM_UP_MS);
-
-    choreo_init(element_id);
-    choreo_register_scr(&scr);
-    /* FORM slots stay on the checkered play area: a ring around a marker
-     * found near the border slides inward instead of parking a robot on
-     * (or past) the fence. */
-    bse_set_form_bounds(DEMO_SQUARE_UNITS, DEMO_SQUARE_UNITS,
-                        WORLD_SIZE - DEMO_SQUARE_UNITS,
-                        WORLD_SIZE - DEMO_SQUARE_UNITS);
-    /*
-     * choreoc.py emits one of two incompatible shapes depending on
-     * whether the source .toml has [[steps]] (k_choreo_script/
-     * CHOREO_SCRIPT_LEN — ring.choreo.toml, form-grid.choreo.toml,
-     * spill.choreo.toml) or [[tracks]] (k_choreo_tracks/CHOREO_N_TRACKS
-     * — leak-sensor.choreo.toml, §7) — see choreoc.py's _emit_steps_header()
-     * vs _emit_tracks_header(). CHOREO_N_TRACKS only exists in the
-     * tracks case, so it's the compile-time discriminator between the
-     * two choreo_script.h shapes; whichever script is currently
-     * compiled in, only one of these two branches ever actually builds.
-     * choreo_submit_tracks() needs a `wm` snapshot to determine this
-     * element's initial track — at this point in boot it holds only
-     * self's own entry (no gossip received yet), which is exactly
-     * right: every element starts this determination from its own
-     * not-yet-discovered state, matching every track filter that reads
-     * a self-only condition (see choreo_track_filter_t's doc).
-     */
-#ifdef CHOREO_N_TRACKS
-    if (choreo_submit_tracks(&wm, k_choreo_tracks, CHOREO_N_TRACKS) != 0) {
-        LOG_ERR("id=%u choreo tracks rejected — staying grounded",
-                (unsigned)element_id);
-        substrate_set_power(SUBSTRATE_POWER_SLEEP);
+    if (ground_element_start(&g, &odo) != 0) {
         return -1;
     }
-    LOG_INF("id=%u choreo \"%s\" loaded — %u track(s), time bound %u s",
-            (unsigned)element_id, CHOREO_NAME,
-            (unsigned)CHOREO_N_TRACKS,
-            (unsigned)(CHOREO_SCRIPT_TOTAL_TIMEOUT_MS / 1000u));
-#else
-    if (choreo_submit_script(k_choreo_script, CHOREO_SCRIPT_LEN) != 0) {
-        LOG_ERR("id=%u choreo script rejected — staying grounded",
-                (unsigned)element_id);
-        substrate_set_power(SUBSTRATE_POWER_SLEEP);
-        return -1;
-    }
-    DEMO_EVT(INF, "id=%u choreo \"%s\" loaded — %u steps, time bound %u s",
-            (unsigned)element_id, CHOREO_NAME,
-            (unsigned)CHOREO_SCRIPT_LEN,
-            (unsigned)(CHOREO_SCRIPT_TOTAL_TIMEOUT_MS / 1000u));
-#endif
-    /* own_state.current_track is otherwise still 0 (zero-init) until the
-     * main loop's first choreo_publish_state(): the sync barrier below
-     * gossips own_state, so on a [[tracks]] script every peer would read
-     * this robot as being on track 0 — possibly another track than its
-     * own — and bse.c's track-scoped rank/count would drop it from their
-     * FORM until the first loop gossip arrives. */
-    choreo_publish_state(&own_state);
 
-    float    speed_cmd    = 0.0f;
-    float    rate_cmd     = 0.0f;
-    uint32_t gossip_accum = GOSSIP_INTERVAL_MS;   /* send immediately on first tick */
-
-    /*
-     * Convergence hold: wait until all n_total-1 expected peers are visible
-     * and fresh in the world model before starting movement — a true
-     * barrier, unbounded (see DEMO_SYNC_LOG_INTERVAL_MS's doc, top of
-     * file, for why the old fixed cap here was exactly what let robots
-     * that finished early start moving while later ones were still
-     * negotiating/gossiping). Choreo isn't ticked yet, so there is
-     * nothing mode-specific here.
-     */
-    uint32_t peers_ready_ms = 0;
-    for (uint32_t waited_ms = 0; ; waited_ms += WM_CYCLE_MS) {
-        transport_drain(&wm, element_id);
-        wm_tick(&wm, WM_CYCLE_MS);
-        ground_set_leds(&wm, SUBSTRATE_SIGNAL_NONE);
-
-        int fresh = demo_fresh_robot_peers(&wm);
-        if (fresh >= n_total - 1) {
-            peers_ready_ms += WM_CYCLE_MS;
-            if (peers_ready_ms >= DEMO_SYNC_SETTLE_MS) {
-                break;
-            }
-        } else {
-            peers_ready_ms = 0;
-        }
-
-        if (waited_ms % DEMO_SYNC_LOG_INTERVAL_MS == 0) {
-            DEMO_EVT(INF, "id=%u still waiting for peers: %d/%d fresh (%u ms, "
-                     "stable %u/%u ms)", (unsigned)element_id, fresh,
-                     n_total - 1, (unsigned)waited_ms,
-                     (unsigned)peers_ready_ms, (unsigned)DEMO_SYNC_SETTLE_MS);
-        }
-
-        /* Advance this element's Lamport clock every tick, as the main loop
-         * does.  A receiver (wm_receive_gossip) drops any frame whose
-         * logical_clock is not strictly newer than the one it holds, and
-         * wm_update_self() is the only thing that advances it — without
-         * this call every frame sent during the barrier carries the SAME
-         * clock, so each peer is accepted once and then rejected until it
-         * ages out (WM_EXPIRE_THRESHOLD_MS) and is re-accepted from
-         * scratch.  Each peer therefore flips fresh/stale on a ~5 s cycle
-         * (yellow LEDs "ping-ponging" between robots) and the barrier only
-         * completes when the cycles happen to overlap.  Host repro:
-         * 6 of 60 frames accepted, peer fresh 58% of the time. */
-        wm_update_self(&wm, &own_state);
-
-        gossip_accum += WM_CYCLE_MS;
-        if (gossip_accum >= GOSSIP_INTERVAL_MS) {
-            own_state.update_seq++;
-            transport_send(&own_state, TAPESTRY_QOS_SOFT_RT);
-            gossip_accum = 0;
-        }
+    /* Start barrier: unbounded, debounced — see ground_element.c. Motors
+     * are never commanded before it releases. */
+    while (!ground_element_barrier_step(&g)) {
         k_msleep(WM_CYCLE_MS);
     }
-
-    DEMO_EVT(INF, "id=%u demo ready — entering main loop",
-             (unsigned)element_id);
 
     int64_t last_tick_ms = k_uptime_get();   /* see STRAIGHT_LINE mode's doc above */
 
@@ -1611,8 +1385,7 @@ int main(void)
 #endif
 
     while (true) {
-        transport_drain(&wm, element_id);
-        wm_tick(&wm, WM_CYCLE_MS);
+        ground_element_tick_begin(&g);
 
         /* Real elapsed time since the last iteration, NOT the nominal
          * WM_CYCLE_MS this loop's own I2C/logging/gossip work routinely
@@ -1769,7 +1542,7 @@ int main(void)
         trace_lw_errors  += lw.errors;
         trace_lw_seen    |= lw.seen_mask;
 #elif defined(CONFIG_I2C)
-        demo_odometry_update(&odo, speed_cmd, rate_cmd, dt_ms);
+        demo_odometry_update(&odo, g.speed_cmd, g.rate_cmd, dt_ms);
 
         /* Grid-based drift correction — it only touches odo, nothing
          * goal-specific, before the corrected estimate is broadcast
@@ -1780,7 +1553,7 @@ int main(void)
         cutebot_line_poll(&line);
 #ifdef CONFIG_DEMO_GRID_CORRECTION
         demo_grid_correct(&odo, (line.left_edges > 0) || (line.right_edges > 0));
-        demo_grid_heading_correct(&odo, speed_cmd,
+        demo_grid_heading_correct(&odo, g.speed_cmd,
                                    line.left_entered, line.left_entry_ms,
                                    line.right_entered, line.right_entry_ms);
 #endif
@@ -1797,272 +1570,20 @@ int main(void)
         trace_left_edges  += line.left_edges;
         trace_right_edges += line.right_edges;
 #else
-        demo_odometry_update(&odo, speed_cmd, rate_cmd, dt_ms);
+        demo_odometry_update(&odo, g.speed_cmd, g.rate_cmd, dt_ms);
 #endif
 
+        /* Everything platform-neutral: discovery -> TARGET fact, quorum,
+         * choreo_tick, the directive tracked by ground_track_target(),
+         * stop-on-discovery, state-change logs. */
+        ground_sense_t sense = { .pose = odo };
 #ifdef CONFIG_I2C
-        /* Discovery (leak/spill) — shared by both variants; each branch
-         * above supplies line_dark_level (dark right now) and
-         * line_dark_seen (went dark at any point since the last tick).
-         *
-         * Independent of CONFIG_DEMO_GRID_CORRECTION — see the
-         * declaration site's comment. Gated on ground_discovery_in_safe_
-         * zone(): a reflectance sensor cannot tell "dark surface" from
-         * "no surface at all" — a robot that drifts off the physical
-         * board edge during the search patrol must not self-declare
-         * discovery from that ambiguity alone (confirmed on the bench
-         * 2026-09-16 — see that function's doc). */
-        bool was_discovered = discovery.discovered;
-
-        /* Detection is armed only in scripts that actually react to a
-         * find (choreoc emits CHOREO_USES_DISCOVERY) — the ring never
-         * looks for one, so a false latch there must not freeze a robot
-         * through the stop-on-discovery reflex below. */
-        bool discovery_armed = false;
-#ifdef CHOREO_USES_DISCOVERY
-        discovery_armed = true;
+        sense.target_level = line_dark_level;   /* dark right now */
+        sense.target_seen  = line_dark_seen;    /* went dark since last tick */
 #endif
-#ifdef DEMO_DISCOVERY_SINGLE_FINDER
-        fact_t known_target;
-        bool   target_known = wm_fact_find(&wm, FACT_TYPE_TARGET, 0,
-                                           &known_target);
-        if (target_known) {
-            discovery_armed = false;
-        }
-        {
-            static bool ignored_logged;
-            bool ignoring = target_known && !discovery.discovered &&
-                            line_dark_level;
-            if (ignoring && !ignored_logged) {
-                DEMO_EVT(INF, "id=%u dark hit IGNORED — target %u/%04x/%u "
-                         "at (%.1f,%.1f) is already known",
-                         (unsigned)element_id,
-                         (unsigned)known_target.key.origin,
-                         (unsigned)known_target.key.epoch,
-                         (unsigned)known_target.key.seq,
-                         (double)known_target.pos.x,
-                         (double)known_target.pos.y);
-            }
-            ignored_logged = ignoring;
-        }
-#endif
-
-        bool dark_now = line_dark_level;
-#ifndef DEMO_DISCOVERY_SINGLE_FINDER
-        /* Outline target (spill): its boundary can be crossed in well under
-         * one tick, so also accept "went dark since the last tick" (Mini:
-         * interrupt entry flags; Pro: background line watcher) — see
-         * ground_discovery_t::confirm_polls, set to 1 at init. */
-        dark_now = dark_now || line_dark_seen;
-#else
-        /* leak: its 120 mm disc is crossed over several ticks, so it uses
-         * the steady level with confirm_polls consecutive hits instead. */
-        ARG_UNUSED(line_dark_seen);
-#endif
-        /* Forward motion only, and not within 0.5 s of a backup — a robot
-         * that is carried, lifted or rocking back on its wheels sees no
-         * surface, which reads dark.  speed_cmd is last tick's command. */
-        bool motion_ok = ground_discovery_motion_ok(&discovery, speed_cmd,
-                                                   WM_CYCLE_MS);
-        ground_discovery_detect(&discovery,
-                               discovery_armed && motion_ok && dark_now &&
-                               ground_discovery_in_safe_zone(&odo));
-        if (!was_discovered && discovery.discovered) {
-            own_state.discovered = true;
-#ifdef CHOREO_USES_LANDMARKS
-            discovery_step = choreo_script_step();
-            target_pending = true;
-            target_at = (position_t){ odo.x, odo.y, 0.0f };
-#endif
-            DEMO_EVT(INF, "id=%u DISCOVERED the target at est=(%.1f,%.1f)",
-                    (unsigned)element_id, (double)odo.x, (double)odo.y);
-        }
-#ifdef CHOREO_USES_LANDMARKS
-        /* Publish the find as a TARGET fact — where THIS robot was when
-         * its sensors confirmed it.  Immutable (the first report stands)
-         * and top priority (never evicted for a lesser fact). */
-        if (target_pending) {
-            fact_key_t key;
-            int rc = wm_fact_publish(&wm, FACT_TYPE_TARGET, &target_at, 0u,
-                                     FACT_IMMUTABLE | FACT_PRIO(3), &key);
-            if (rc != WM_FACT_ERR_UNSYNCED) {
-                target_pending = false;
-            }
-            if (rc == WM_FACT_CREATED || rc == WM_FACT_REUSED) {
-                DEMO_EVT(INF, "id=%u %s target %u/%04x/%u at (%.1f,%.1f)",
-                         (unsigned)element_id,
-                         rc == WM_FACT_CREATED ? "PUBLISHED" : "matched known",
-                         (unsigned)key.origin, (unsigned)key.epoch,
-                         (unsigned)key.seq,
-                         (double)target_at.x, (double)target_at.y);
-            } else if (rc != WM_FACT_ERR_UNSYNCED) {
-                DEMO_EVT(ERR, "id=%u target fact NOT published (%d)",
-                         (unsigned)element_id, rc);
-            }
-        }
-#endif
-#endif /* CONFIG_I2C — discovery */
-
-        own_state.position.x = odo.x;
-        own_state.position.y = odo.y;
-        wm_update_self(&wm, &own_state);
-
-        /* Real L5: recompute quorum from the actual world model.
-         * scr_set_quorum_hold_ms() above means scr.quorum_state is
-         * already the held view — see that call site's comment. */
-        scr_tick(&scr, &wm);
-        bool quorum_up = scr.quorum_state != SCR_QUORUM_LOST;
-
-        /* HARD_RT gossip on the quorum-loss edge — same pattern as
-         * cf21bl-formation's/webots-formation's main.c: fires once per
-         * outage (the NONE/CLEARED -> TRIGGERED edge), not every tick it
-         * persists. Mirrors tapestry-os/subsys/runtime/runtime.c's step 4b. */
-        static scr_abort_state_t last_abort_state;
-        scr_abort_state_t abort_state = scr_get_abort_state(&scr);
-        if (abort_state == SCR_ABORT_TRIGGERED &&
-            last_abort_state != SCR_ABORT_TRIGGERED) {
-            own_state.update_seq++;
-            choreo_publish_state(&own_state);
-            DEMO_EVT(WRN, "id=%u quorum LOST — sending HARD_RT gossip now",
-                     (unsigned)element_id);
-            transport_send(&own_state, TAPESTRY_QOS_HARD_RT);
-            gossip_accum = 0;
-        }
-        if (abort_state == SCR_ABORT_CLEARED &&
-            last_abort_state != SCR_ABORT_CLEARED) {
-            DEMO_EVT(INF, "id=%u quorum recovered", (unsigned)element_id);
-        }
-        last_abort_state = abort_state;
-
-        choreo_tick(&wm, &scr);
-        /* Publish this element's own-goal achievement so peers can
-         * aggregate the FORM step's scope="all" collective predicate
-         * (choreo_collective_achieved()) — every element main loop that
-         * gossips has to call this once per tick or the bit stays 0
-         * forever and scope="all" can never advance (see this function's
-         * own doc). */
-        choreo_publish_state(&own_state);
-
-        static int last_step = -2;
-        if (choreo_script_step() != last_step) {
-            last_step = choreo_script_step();
-            DEMO_EVT(INF, "id=%u choreo track %u step %d %s", (unsigned)element_id,
-                    (unsigned)choreo_current_track(), last_step,
-                    choreo_goal_status() == CHOREO_STATE_SUSPENDED
-                        ? "(suspended)" : "");
-        }
-
-        /* The target landmark every ring vertex is computed from (rank 0 of
-         * the TARGET facts — the same on every robot holding the table).
-         * One-shot log when it first appears or changes, so a rejoined
-         * robot's log shows where it learned it and from how many frames. */
-        fact_t target = {0};
-        bool   target_valid = wm_fact_find(&wm, FACT_TYPE_TARGET, 0, &target);
-        {
-            static bool       logged_valid;
-            static fact_key_t logged_key;
-            if (target_valid &&
-                (!logged_valid || !fact_key_equal(&logged_key, &target.key))) {
-                logged_valid = true;
-                logged_key   = target.key;
-                DEMO_EVT(INF, "id=%u target landmark %u/%04x/%u at (%.1f,%.1f) "
-                         "stamp %u, own est=(%.1f,%.1f), fact frames heard %u",
-                         (unsigned)element_id, (unsigned)target.key.origin,
-                         (unsigned)target.key.epoch, (unsigned)target.key.seq,
-                         (double)target.pos.x, (double)target.pos.y,
-                         (unsigned)target.stamp, (double)odo.x, (double)odo.y,
-                         (unsigned)wm.facts.frames_heard);
-            } else if (!target_valid && logged_valid) {
-                logged_valid = false;
-                DEMO_EVT(WRN, "id=%u target landmark GONE (%d tombstone(s))",
-                         (unsigned)element_id,
-                         wm_fact_tombstones(&wm, FACT_TYPE_TARGET));
-            }
-        }
-        {
-            static uint32_t logged_evictions;
-            if (wm.facts.evictions != logged_evictions) {
-                logged_evictions = wm.facts.evictions;
-                const fact_key_t *k = &wm.facts.last_evicted;
-                DEMO_EVT(WRN, "id=%u fact EVICTED (%s): type %u %u/%04x/%u "
-                         "prio %u age %u ms, %u eviction(s) so far",
-                         (unsigned)element_id,
-                         wm.facts.last_evict_reason == WM_FACT_EVICT_PER_ORIGIN
-                             ? "per-origin cap" : "capacity",
-                         (unsigned)k->type, (unsigned)k->origin,
-                         (unsigned)k->epoch, (unsigned)k->seq,
-                         (unsigned)FACT_PRIO_OF(wm.facts.last_evicted_flags),
-                         (unsigned)wm.facts.last_evicted_age_ms,
-                         (unsigned)wm.facts.evictions);
-            }
-        }
-
-        /* Fresh-peer count changes: what element_lost/joined and quorum
-         * are computed from, and the first thing to look at when a robot
-         * re-forms for no visible reason. */
-        int fresh_peers = 0;
-        for (int i = 0; i < MAX_ELEMENTS; i++) {
-            const wm_entry_t *e = &wm.entries[i];
-            if (e->is_active && !e->is_self && !e->is_stale) {
-                fresh_peers++;
-            }
-        }
-        {
-            static int last_fresh = -1;
-            if (fresh_peers != last_fresh) {
-                DEMO_EVT(INF, "id=%u fresh peers %d -> %d",
-                         (unsigned)element_id, last_fresh, fresh_peers);
-                last_fresh = fresh_peers;
-            }
-        }
-
-        const tapestry_bse_directive_t *dir = choreo_get_directive();
-        /* Per-goal quorum at the tracking layer: HOLD's directive
-         * references only this robot's own captured station, so it is
-         * tracked even with quorum lost (a solo robot station-keeps
-         * properly); FORM is peer-referential (reads task_slot/swarm_size
-         * from scr) and freezes while LOST. Same idiom as
-         * cf21bl-formation's/webots-formation's main.c. */
-        bool self_referential = choreo_current_goal_type() == CHOREO_GOAL_HOLD;
-        if ((quorum_up || self_referential) &&
-            dir->type == TAPESTRY_BSE_DIRECTIVE_MOVE_TO_POINT) {
-            ground_track_target(&wm, &odo, dir->target.x, dir->target.y,
-                              &speed_cmd, &rate_cmd);
-        } else {
-            /* IDLE (script complete) or a peer-referential goal frozen by
-             * quorum loss: station-keep by commanding nothing rather than
-             * chasing a stale target. */
-            speed_cmd = 0.0f;
-            rate_cmd  = 0.0f;
-        }
-
-#ifdef CONFIG_I2C
-        /* A robot that has found the target STOPS, right where it stands
-         * — before (not after) its Choreo step catches up: the event has
-         * no debounce, but the new step's directive still lags one tick.
-         * Once stopped here, the HOLD that finally captures its station
-         * captures THIS position.
-         *
-         * leak (CHOREO_USES_LANDMARKS) instead wants the finder back in the
-         * ring, so the stop lasts only until the script has left the step it
-         * discovered on — plus one tick, since the tick the step changes
-         * still carries the old step's directive (the new goal's first
-         * bse_tick() is the next choreo_tick()). The ring's centre is the
-         * published fact, not this robot, so it may then move freely. */
-        bool discovery_stop = discovery.discovered;
-#ifdef CHOREO_USES_LANDMARKS
-        if (discovery_stop && choreo_script_step() != discovery_step) {
-            discovery_stop = discovery_released_ticks < 1u;
-            if (discovery_released_ticks < 1u) {
-                discovery_released_ticks++;
-            }
-        }
-#endif
-        if (discovery_stop) {
-            speed_cmd = 0.0f;
-            rate_cmd  = 0.0f;
-        }
-#endif
+        ground_cmd_t cmd;
+        ground_element_tick(&g, &sense, &cmd);
+        const tapestry_bse_directive_t *dir = g.dir;
 
         /*
          * Throttled position/command trace, at LOG_INF so it is visible
@@ -2086,19 +1607,19 @@ int main(void)
                         (unsigned)element_id,
                         (unsigned)choreo_current_track(),
                         choreo_script_step(),
-                        (int)own_state.discovered,
+                        (int)g.own_state.discovered,
                         (double)odo.x, (double)odo.y,
                         (double)dir->target.x, (double)dir->target.y,
-                        (double)speed_cmd, (double)rate_cmd);
+                        (double)g.speed_cmd, (double)g.rate_cmd);
             } else {
                 LOG_INF("id=%u trk=%u step=%d disc=%d est=(%.1f,%.1f) "
                         "dir=%d spd=%.2f rate=%.2f",
                         (unsigned)element_id,
                         (unsigned)choreo_current_track(),
                         choreo_script_step(),
-                        (int)own_state.discovered,
+                        (int)g.own_state.discovered,
                         (double)odo.x, (double)odo.y, (int)dir->type,
-                        (double)speed_cmd, (double)rate_cmd);
+                        (double)g.speed_cmd, (double)g.rate_cmd);
             }
 #if defined(CONFIG_CUTEBOT_VARIANT_PRO)
             /* Sanity signal for bench-verifying the sensor itself before
@@ -2134,34 +1655,29 @@ int main(void)
         }
 
         substrate_twist_t twist = {
-            .linear  = { .x = speed_cmd },
-            .angular = { .z = rate_cmd  },
+            .linear  = { .x = cmd.speed },
+            .angular = { .z = cmd.rate  },
         };
         substrate_move(&twist);
-        ground_set_leds(&wm, choreo_current_indicator());
+        ground_set_leds(&g.wm, cmd.indicator);
         demo_display_position(&odo);
 
-        gossip_accum += WM_CYCLE_MS;
-        if (gossip_accum >= GOSSIP_INTERVAL_MS) {
-            own_state.update_seq++;
-            transport_send(&own_state, TAPESTRY_QOS_SOFT_RT);
-            gossip_accum = 0;
-        }
+        ground_element_gossip(&g);
 
 #ifdef CONFIG_DEMO_BLE_DEBUG
         {
             ble_debug_status_t st = {
                 .step         = (int8_t)choreo_script_step(),
                 .track        = choreo_current_track(),
-                .quorum       = (uint8_t)scr.quorum_state,
-                .fresh_peers  = (uint8_t)fresh_peers,
+                .quorum       = (uint8_t)g.scr.quorum_state,
+                .fresh_peers  = (uint8_t)g.fresh_peers,
                 .suspended    = choreo_goal_status() == CHOREO_STATE_SUSPENDED,
-                .discovered   = own_state.discovered,
-                .point_valid  = target_valid,
+                .discovered   = g.own_state.discovered,
+                .point_valid  = g.target_valid,
                 .target_valid = dir->type == TAPESTRY_BSE_DIRECTIVE_MOVE_TO_POINT,
                 .x = odo.x, .y = odo.y, .heading = odo.heading,
                 .tx = dir->target.x, .ty = dir->target.y,
-                .px = target.pos.x, .py = target.pos.y,
+                .px = g.target.pos.x, .py = g.target.pos.y,
             };
 #if defined(CONFIG_CUTEBOT_VARIANT_PRO)
             for (int i = 0; i < 4; i++) {
