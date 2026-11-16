@@ -1,7 +1,7 @@
 /*
  * formation.h — Demo: Collective Formation (Choreo-driven ground rover)
  *
- * Differential-drive go-to-point control (demo_track_target(), driven by
+ * Differential-drive go-to-point control (ground_track_target(), driven by
  * the L6/L7 Choreo directive in main.c) over the L4 world model, with
  * dead-reckoning odometry to keep own_state.position current.
  *
@@ -32,11 +32,11 @@
  *     reckoning itself and presents as drift, not as a bad constant.
  *
  * Formation tuning:
- *   DEMO_TARGET_SPACING — normalizes demo_force_to_twist()'s lateral-
- *     force-to-turn-rate gain (formation.c). Choreo takes its actual
+ *   DEMO_TARGET_SPACING — normalizes ground_force_to_twist()'s lateral-
+ *     force-to-turn-rate gain (element/ground/ground.c). Choreo takes its actual
  *     formation geometry from the .choreo.toml script, not this constant
  *     — it survives only as a turn-gain scale factor shared by every
- *     drive function (demo_track_target, demo_drive_straight).
+ *     drive function (ground_track_target, ground_drive_straight).
  *
  * Override any constant at compile time:
  *   west build ... -- -DDEMO_TARGET_SPACING=40.0f
@@ -48,6 +48,8 @@
 #include <stdint.h>
 #include <tapestry/csm.h>
 #include <tapestry/substrate.h>
+
+#include "ground.h"   /* examples/element/ground: tracking, discovery, LEDs */
 
 /* ── Arena scale ────────────────────────────────────────────────────────── */
 /*
@@ -98,7 +100,7 @@
  * hypothetical — it is the likely mechanism behind a robot that looked
  * fine early and then drifted straight out over a long run.
  *
- * This margin is read by demo_arena_fence() (formation.c) and vetoes the
+ * This margin is read by ground_arena_fence() (element/ground/ground.c) and vetoes the
  * OUTWARD component of the commanded force once the estimate is within
  * it of an edge, so the robot stops driving further out before its
  * estimate ever pins at the wall. It is a fence on the estimate, not on
@@ -135,7 +137,7 @@
 
 #ifndef DEMO_TARGET_SPACING
 #define DEMO_TARGET_SPACING DEMO_MM(500.0f)  /* 39.5 units — see doc above; only
-                                     * used as demo_force_to_twist's turn-gain
+                                     * used as ground_force_to_twist's turn-gain
                                      * denominator now, not a real spacing target. */
 #endif
 
@@ -174,12 +176,12 @@
 #endif
 
 /* ── Choreo target-tracking tuning ───────────────────────────────────────
- * demo_track_target() drives toward a single L6/L7-commanded point — see
+ * ground_track_target() drives toward a single L6/L7-commanded point — see
  * that function's doc. */
 
 /* Attraction "force" magnitude commanded at full range (saturates
- * demo_force_to_twist's speed clamp — see FORCE_TO_SPEED in formation.c:
- * need force * FORCE_TO_SPEED >= 22 to reach demo_force_to_twist's
+ * ground_force_to_twist's speed clamp — see GROUND_FORCE_TO_SPEED in ground_config.h:
+ * need force * FORCE_TO_SPEED >= 22 to reach ground_force_to_twist's
  * max_speed cap, so 40 clears it with margin). */
 #define DEMO_TRACK_MAX_FORCE   40.0f
 
@@ -192,7 +194,7 @@
 
 /* Inside this distance of the target, command zero motion outright.
  * Without an arrival snap, the residual attraction force there is too
- * small to clear demo_force_to_twist's MIN_STICTION floor on its own, so
+ * small to clear ground_force_to_twist's MIN_STICTION floor on its own, so
  * the floor would keep forcing a nonzero speed command and the robot
  * would creep/oscillate around the target indefinitely instead of
  * settling — a distance gate rather than a force-magnitude hysteresis
@@ -211,7 +213,7 @@
  * matching CONFIG_TAPESTRY_QUORUM comments-adjacent precision elsewhere.
  * Tune by adjusting the literal below — expressed as a flat unit count,
  * not a live percentage of whatever radius a given script happens to
- * use, so changing it here affects every demo_track_target() caller
+ * use, so changing it here affects every ground_track_target() caller
  * uniformly.
  *
  * MUST stay smaller than the .choreo.toml script's own achieve_eps (see
@@ -241,14 +243,14 @@
  * estimated position while the real chassis physically jammed. Simply
  * raising the ceiling past 40 creates a DIFFERENT failure instead: any
  * nonzero residual force still gets floored up to full MIN_STICTION
- * speed (demo_force_to_twist has no way to command "a little"), so a
+ * speed (ground_force_to_twist has no way to command "a little"), so a
  * near-exact balance point oscillates between full attraction and full
  * repulsion every tick forever, never settling — hence
  * DEMO_TRACK_REPEL_DEADBAND below, which converts "roughly balanced"
  * into an explicit hold instead of letting stiction amplify the noise.
  *
  * Tested outcome with (25.3, 4.0, deadband 5.0): a robot pair on a
- * DIRECT head-on approach (demo_track_target() beeline, not a real
+ * DIRECT head-on approach (ground_track_target() beeline, not a real
  * Choreo EXCHANGE arc) settles at a safe ~206 mm separation and stays
  * there — no collision, no oscillation, but no completed pass-by
  * either. That is expected, not a bug: a scalar radial force opposing a
@@ -270,7 +272,7 @@
  * forever, verified via host simulation. When repulsion was applied
  * this call AND the resulting net force magnitude is below this, hold
  * (zero output) instead of feeding a near-zero residual through
- * demo_force_to_twist. Same reasoning as DEMO_TRACK_ARRIVE_EPS's
+ * ground_force_to_twist. Same reasoning as DEMO_TRACK_ARRIVE_EPS's
  * distance gate just above, applied to a force magnitude instead of a
  * distance because there is no single "arrived" point here — the
  * balance point moves with wherever the peer currently is. */
@@ -296,11 +298,9 @@
 
 /* ── Dead-reckoning state ───────────────────────────────────────────────── */
 
-typedef struct {
-    float x;        /* Current position in logical world coords [0, WORLD_SIZE] */
-    float y;
-    float heading;  /* Radians, 0 = +x direction */
-} demo_odometry_t;
+/* Same fields as before the move (x, y in [0, WORLD_SIZE]; heading in
+ * radians, 0 = +x), so the shared tracking law reads it directly. */
+typedef ground_pose_t demo_odometry_t;
 
 /* Initialize odometry at (x, y) with heading 0 (+x direction). */
 void demo_odometry_init(demo_odometry_t *odo, float x, float y);
@@ -519,10 +519,10 @@ float demo_grid_heading_correct(demo_odometry_t *odo, float speed_norm,
  * drifts off the physical board edge during the search patrol — a real
  * risk here, since grid correction is deliberately not used for leak/
  * spill — would otherwise falsely self-declare discovery. See
- * demo_discovery_in_safe_zone() below, which gates confirmation on the
+ * ground_discovery_in_safe_zone() below, which gates confirmation on the
  * position estimate being safely interior, for the mitigation; that
  * function IS position-aware for exactly this reason, unlike
- * demo_discovery_detect() itself which stays a pure sensor-level
+ * ground_discovery_detect() itself which stays a pure sensor-level
  * debounce/latch (position-gating lives at the call site — see main.c).
  *
  * "Confirmed" still means something beyond just "not off-board": a lone
@@ -561,78 +561,13 @@ float demo_grid_heading_correct(demo_odometry_t *odo, float speed_norm,
 #define DEMO_DISCOVERY_MIN_SPEED 0.02f
 #endif
 
-typedef struct {
-    uint8_t  consecutive_dark_polls;
-    bool     discovered;
-    /* Consecutive dark polls needed to confirm.  demo_discovery_init()
-     * sets DEMO_DISCOVERY_CONFIRM_POLLS (a filled marker is stood on for
-     * several polls); set to 1 for a target whose boundary is only a thin
-     * outline crossed in well under a poll, and feed the interrupt-driven
-     * ENTRY flags (line.left_entered/right_entered) as dark_now so even a
-     * ~20 ms crossing between two polls is seen. */
-    uint8_t  confirm_polls;
-    /* Remaining backup hold-off, ms — see DEMO_DISCOVERY_BACKUP_HOLDOFF_MS. */
-    uint32_t holdoff_ms;
-} demo_discovery_state_t;
-
-/* Zero-initializes — not discovered, no consecutive polls yet, default
- * confirm count, no hold-off. */
-void demo_discovery_init(demo_discovery_state_t *st);
-
-/*
- * demo_discovery_motion_ok — call once per tick BEFORE demo_discovery_detect
- * with the speed command in force this tick and the tick period.  Returns
- * true only when detection is allowed: moving forward, and not within the
- * backup hold-off.  A reversing tick (re)starts the hold-off.
- */
-bool demo_discovery_motion_ok(demo_discovery_state_t *st, float speed_cmd,
-                              uint32_t elapsed_ms);
-
-/*
- * demo_discovery_detect — feed one poll's raw sensor state in, get back
- * whether the target has now been (confirmed-)discovered.
- *
- *   dark_now — true if EITHER line sensor currently reads dark this
- *              poll (the caller's line.left || line.right — current
- *              level, not an edge/entry flag: unlike the grid
- *              correctors, this wants to know the target is being
- *              stood on for a sustained run of polls, not that a
- *              transition just happened).
- *
- * Returns st->discovered (so a caller can use the return value directly
- * without a separate field read). Once true, every subsequent call
- * returns true immediately regardless of dark_now — sticky, matching
- * the gossiped bit this feeds.
- */
-bool demo_discovery_detect(demo_discovery_state_t *st, bool dark_now);
-
-/*
- * demo_discovery_in_safe_zone — is `odo`'s estimate safely inside the
- * board, far enough from the true physical edge that a dark reading
- * here can be trusted as the marker rather than the sensor seeing off
- * the edge into open air (see this section's own doc above for why that
- * ambiguity is real and not a calibration bug)?
- *
- * Deliberately a much bigger margin than DEMO_ARENA_FENCE_MARGIN — that
- * constant only bounds how far a COMMANDED force can push the estimate
- * past the fence, which assumes the estimate is itself accurate; grid
- * correction (the thing that would keep it accurate) is deliberately
- * not used for leak/spill (see the section doc above), so dead-
- * reckoning drift alone could put the TRUE position outside the fence
- * while the ESTIMATE still reads as comfortably inside it. Requiring the
- * estimate to additionally sit within the checkered play area
- * ([DEMO_SQUARE_UNITS, WORLD_SIZE - DEMO_SQUARE_UNITS] on both axes —
- * i.e. inside the physical border ring, not just inside the fence)
- * spends the whole width of that border ring as drift margin instead of
- * just DEMO_ARENA_FENCE_MARGIN's narrower one.
- *
- * Caller's job to gate demo_discovery_detect()'s own `dark_now` input on
- * this (see main.c) — kept as a separate function, not folded into
- * demo_discovery_detect() itself, so that function stays a pure
- * sensor-level primitive with no position dependency, host-testable
- * against synthetic sensor sequences alone.
- */
-bool demo_discovery_in_safe_zone(const demo_odometry_t *odo);
+/* The debouncer itself (state, init, motion gate, detect, safe zone) is
+ * shared: ground_discovery_*() in examples/element/ground/ground.h, tuned
+ * by the DEMO_DISCOVERY_* values above and GROUND_SAFE_ZONE_MARGIN =
+ * DEMO_SQUARE_UNITS (ground_config.h): the whole checkered play area, so
+ * the border ring is spent as dead-reckoning drift margin — a much bigger
+ * margin than DEMO_ARENA_FENCE_MARGIN, because grid correction is not used
+ * for leak/spill and the estimate alone may have drifted. */
 
 /* ── Junction-based drift correction (Cutebot Pro's 4-way I2C sensor) ────── */
 /*
@@ -691,7 +626,7 @@ bool demo_discovery_in_safe_zone(const demo_odometry_t *odo);
  * black"). 150 leaves ~55 margin over the ink and ~100 under the targets,
  * so a channel only partly over the 2 cm outline still registers. Open air
  * reads 153-255 too — same ambiguity Mini has, handled the same way by
- * demo_discovery_in_safe_zone() and the forward-motion gate, not by this.
+ * ground_discovery_in_safe_zone() and the forward-motion gate, not by this.
  */
 #ifndef CUTEBOT_PRO_TARGET_DARK_THRESHOLD
 #define CUTEBOT_PRO_TARGET_DARK_THRESHOLD 150u
@@ -816,67 +751,12 @@ demo_junction_type_t demo_junction_correct(demo_odometry_t *odo, uint8_t line_st
 
 /* ── Formation control ──────────────────────────────────────────────────── */
 
-/*
- * Choreo tracking (L6/L7): drive toward a single commanded world point
- * (target_x, target_y) — e.g. a FORM step's ring vertex or a HOLD step's
- * captured station (tapestry/choreo.h's TAPESTRY_BSE_DIRECTIVE_MOVE_TO_
- * POINT target). Turn-then-drive differential-drive law: attraction force
- * points straight at the target (ramping down inside DEMO_TRACK_SLOW_RADIUS,
- * zeroed inside DEMO_TRACK_ARRIVE_EPS), summed with an emergency-repulsion
- * backstop against any fresh peer closer than DEMO_TRACK_MIN_SEP, then
- * projected onto the robot frame (shared via demo_force_to_twist in
- * formation.c) — turning force dominates until the robot is roughly
- * facing the target. There is no moving/stopped hysteresis state (odo is
- * read-only here): the arrival snap alone prevents dither at the target,
- * and there is no separate persisted setpoint to leash/glide — every call
- * recomputes fresh from odo's current dead-reckoning estimate and
- * whatever wm currently holds, since the differential-drive command is
- * instantaneous (no PID state to protect, unlike cf21bl-formation's
- * demo_choreo_track counterpart).
- */
-void demo_track_target(const world_model_t *wm,
-                        const demo_odometry_t *odo,
-                        float target_x,
-                        float target_y,
-                        float *speed_out,
-                        float *rate_out);
-
-/*
- * demo_drive_straight — command constant forward force along the
- * robot's CURRENT heading (DEMO_TRACK_MAX_FORCE, unchanging — this
- * never turns), through the same arena fence demo_track_target() uses,
- * and nothing else: no target, no peer repulsion, no wm at all.
- *
- * For isolated single-motion-primitive testing — does the estimate
- * track straight, does demo_grid_correct() fire the expected number of
- * times for a known number of gridlines, does the fence actually stop
- * it near the true board edge — before trusting any of that inside the
- * full FORM/track_target/Choreo stack, where a wrong result could come
- * from any of several interacting pieces at once. See DEMO_MODE_
- * STRAIGHT_LINE (Kconfig) for the standalone main() that drives this.
- */
-void demo_drive_straight(const demo_odometry_t *odo,
-                          float *speed_out,
-                          float *rate_out);
+/* ground_track_target() and ground_drive_straight(): examples/element/ground/
+ * ground.h, tuned by the DEMO_TRACK_* values above (ground_config.h). */
 
 /* ── Signal feedback ────────────────────────────────────────────────────── */
 
-/*
- * Set substrate signal to reflect L4 world model peer visibility, unless
- * overridden by the active Choreo step's declared indicator effect.
- *   step_indicator   — choreo_current_indicator() (§12 Stage 5).
- *                       SUBSTRATE_SIGNAL_NONE means no override (the
- *                       default, and the behavior of every call site
- *                       written before this feature existed); non-NONE
- *                       takes priority over the heuristic below. Same
- *                       pattern as cf21bl-formation's/webots-formation's
- *                       demo_set_leds().
- * Heuristic (no override):
- *   >=2 fresh peers → SUBSTRATE_SIGNAL_ACTIVE   (formation viable)
- *    1 fresh peer   → SUBSTRATE_SIGNAL_DEGRADED (partial)
- *    0 fresh peers  → SUBSTRATE_SIGNAL_FAILED   (isolated / starting up)
- */
-void demo_set_leds(const world_model_t *wm, substrate_signal_t step_indicator);
+/* ground_set_leds(): examples/element/ground/ground.h. */
 
 /*
  * Display dead-reckoning position on the micro:bit 5×5 LED matrix.

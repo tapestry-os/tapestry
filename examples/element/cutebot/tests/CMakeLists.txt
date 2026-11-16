@@ -8,6 +8,7 @@ set(TAPESTRY_OS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../../../tapestry-os)
 target_sources(app PRIVATE
     src/main.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/formation.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../ground/ground.c   # tracking + discovery under test
     # L6/L7 under test: the choreo demo mode's script engine + BSE
     ${TAPESTRY_OS_ROOT}/subsys/scr/scr.c
     ${TAPESTRY_OS_ROOT}/subsys/bse/bse.c
@@ -24,7 +25,8 @@ target_sources(app PRIVATE
 target_include_directories(app PRIVATE
     ${TAPESTRY_OS_ROOT}/include                # <tapestry/csm.h>, <tapestry/substrate.h>
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../../sdk/include   # <tapestry/choreo.h>
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src)        # "formation.h"
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../ground   # "ground.h"
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src)        # "formation.h", "ground_config.h"
 
 # No `target_link_libraries(app PRIVATE m)` here, however natural that
 # looks for bse.c's sqrtf/sinf/cosf/ceilf: Zephyr links the application
