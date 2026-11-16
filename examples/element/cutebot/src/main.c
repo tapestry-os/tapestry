@@ -12,7 +12,7 @@
  *     "choreo-1") drives the robots through the L6 BSE:
  *       1. hold — station-keep at the boot-time position (coordinate-free)
  *       2. form (shape=circle, frame=absolute) — arrange into an
- *          equidistant ring via demo_track_target()'s differential-drive
+ *          equidistant ring via ground_track_target()'s differential-drive
  *          go-to-point controller (formation.c) — the FIRST real-hardware
  *          consumer of Choreo's FORM goal anywhere in this repo
  *       3. hold ("settled") — freezes the achieved ring; only re-forms on
@@ -25,13 +25,13 @@
  *     rover, unlike cf21bl-formation).
  *
  *   DEMO_MODE_STRAIGHT_LINE — single-robot motion-primitive test, no
- *     transport/auto-ID/SCR/Choreo at all: demo_drive_straight() (constant
+ *     transport/auto-ID/SCR/Choreo at all: ground_drive_straight() (constant
  *     forward force through the arena fence) + demo_grid_correct(), traced
  *     every second. See Kconfig's help text.
  *
  *   DEMO_MODE_CONVERGE_TEST — two-robot motion-primitive test, one step up
  *     from STRAIGHT_LINE: real transport/gossip for live peer-position
- *     awareness, but still no SCR/Choreo — demo_track_target() toward a
+ *     awareness, but still no SCR/Choreo — ground_track_target() toward a
  *     fixed swap target, exercising its existing close-range-only
  *     repulsion backstop in isolation. See Kconfig's help text.
  *
@@ -49,8 +49,8 @@
  *     See Kconfig's help text.
  *
  *   DEMO_MODE_DISCOVERY_BENCH — leak/spill discovery bench diagnostic:
- *     single robot, demo_drive_straight() (same as STRAIGHT_LINE) across
- *     the real printed target marker, running demo_discovery_detect()
+ *     single robot, ground_drive_straight() (same as STRAIGHT_LINE) across
+ *     the real printed target marker, running ground_discovery_detect()
  *     against the raw line-sensor reading every poll (no grid correction
  *     — not needed, see that function's doc) and logging every dark
  *     reading plus a clear line and solid green LED the instant
@@ -281,7 +281,7 @@ static __maybe_unused uint32_t demo_hw_id(void)
  * and one ring: once a TARGET fact is held a robot IGNORES its own dark hits.
  * Without this, a robot that pops up while braking or backing away (a
  * lifted reflectance sensor sees no surface, which reads as IR-dark — see
- * demo_discovery_in_safe_zone()) would latch and stop dead mid-ring.  A
+ * ground_discovery_in_safe_zone()) would latch and stop dead mid-ring.  A
  * second find within FACT_MERGE_RADIUS_TARGET of the first is merged into
  * it by L4 anyway (wm_fact_publish() reuses it); this gate keeps the robot
  * from stopping for it.  A per-robot script (spill.choreo.toml) wants the
@@ -310,7 +310,7 @@ static __maybe_unused uint32_t demo_hw_id(void)
  *
  * The heading is set to the outward angle to match the physical placement
  * convention (see README) — a deterministic, non-degenerate starting
- * orientation, not a functional requirement: demo_track_target's
+ * orientation, not a functional requirement: ground_track_target's
  * go-to-point law (FORM, and DEMO_MODE_CONVERGE_TEST's fixed-target swap)
  * works from any starting heading.
  *
@@ -368,7 +368,7 @@ int main(void)
      * Isolated motion-primitive test: no transport/auto-ID, no SCR, no
      * Choreo, no peers — see this Kconfig option's help text for why
      * peer repulsion structurally cannot fire here. Seed odometry at a
-     * fixed known placement and just keep calling demo_drive_straight()
+     * fixed known placement and just keep calling ground_drive_straight()
      * + demo_grid_correct() forever, tracing every second.
      */
     LOG_INF("STRAIGHT-LINE TEST MODE — start=(%.1f,%.1f) heading=%.2f rad, "
@@ -416,7 +416,7 @@ int main(void)
     while (true) {
         float speed_cmd = 0.0f;
         float rate_cmd  = 0.0f;
-        demo_drive_straight(&odo, &speed_cmd, &rate_cmd);
+        ground_drive_straight(&odo, &speed_cmd, &rate_cmd);
 
         uint32_t dt_ms = (uint32_t)k_uptime_delta(&last_tick_ms);
         demo_odometry_update(&odo, speed_cmd, rate_cmd, dt_ms);
@@ -491,7 +491,7 @@ int main(void)
      * leak/spill discovery-detection bench — see Kconfig's
      * help text. Same isolated single-robot shape as STRAIGHT_LINE
      * (no transport/auto-ID/SCR/Choreo), but no grid correction at all:
-     * demo_discovery_detect() needs none of it (see that function's own
+     * ground_discovery_detect() needs none of it (see that function's own
      * doc — the board has no IR-dark feature besides the marker itself).
      */
     LOG_INF("DISCOVERY BENCH MODE — start=(%.1f,%.1f) heading=%.2f rad, "
@@ -504,8 +504,8 @@ int main(void)
     odo.heading = DEMO_TEST_START_HEADING;
 
 #ifdef CONFIG_I2C
-    demo_discovery_state_t discovery;
-    demo_discovery_init(&discovery);
+    ground_discovery_t discovery;
+    ground_discovery_init(&discovery);
 #endif
 
     uint32_t trace_accum = 0;
@@ -514,7 +514,7 @@ int main(void)
     while (true) {
         float speed_cmd = 0.0f;
         float rate_cmd  = 0.0f;
-        demo_drive_straight(&odo, &speed_cmd, &rate_cmd);
+        ground_drive_straight(&odo, &speed_cmd, &rate_cmd);
 
         uint32_t dt_ms = (uint32_t)k_uptime_delta(&last_tick_ms);
         demo_odometry_update(&odo, speed_cmd, rate_cmd, dt_ms);
@@ -525,13 +525,13 @@ int main(void)
 
         bool was_discovered = discovery.discovered;
         bool dark_now       = line.left || line.right;
-        bool in_safe_zone   = demo_discovery_in_safe_zone(&odo);
+        bool in_safe_zone   = ground_discovery_in_safe_zone(&odo);
         /* A reflectance sensor cannot tell "dark surface" from "no
-         * surface at all" (open air) — see demo_discovery_in_safe_zone()'s
+         * surface at all" (open air) — see ground_discovery_in_safe_zone()'s
          * doc, confirmed on the bench 2026-09-16 (lifting the robot reads
          * identically to the real marker). Gate what actually reaches
          * the debounce/latch on being safely away from the physical edge. */
-        demo_discovery_detect(&discovery, dark_now && in_safe_zone);
+        ground_discovery_detect(&discovery, dark_now && in_safe_zone);
 
         /* Every dark reading, not just a periodic trace — a single
          * confirming pass over the marker must never be lost between
@@ -598,7 +598,7 @@ int main(void)
 #elif defined(CONFIG_DEMO_MODE_CONVERGE_TEST)
     /*
      * Two-robot converge/swap test — see Kconfig's help text. Real
-     * transport/gossip (demo_track_target()'s repulsion backstop needs
+     * transport/gossip (ground_track_target()'s repulsion backstop needs
      * a live peer position), no SCR, no Choreo: target is fixed at
      * boot, not FORM-derived.
      */
@@ -684,7 +684,7 @@ int main(void)
      * collisions: successful ID negotiation only means both robots
      * agreed on element_id/n_total once, at negotiation time — it does
      * NOT mean this robot has yet received a single gossip frame with
-     * the peer's actual position. Without this wait, demo_track_target()
+     * the peer's actual position. Without this wait, ground_track_target()
      * spends its first however-many ticks computing repulsion against
      * an EMPTY world model (peer not fresh yet, so its own-position
      * gossip hasn't arrived/settled), and at this test's short 253 mm
@@ -744,7 +744,7 @@ int main(void)
 
         float speed_cmd = 0.0f;
         float rate_cmd  = 0.0f;
-        demo_track_target(&wm, &odo, tx, ty, &speed_cmd, &rate_cmd);
+        ground_track_target(&wm, &odo, tx, ty, &speed_cmd, &rate_cmd);
 
         uint32_t dt_ms = (uint32_t)k_uptime_delta(&last_tick_ms);
         demo_odometry_update(&odo, speed_cmd, rate_cmd, dt_ms);
@@ -1418,8 +1418,8 @@ int main(void)
      * Declared unconditionally on CONFIG_I2C (not gated on
      * CONFIG_DEMO_GRID_CORRECTION, which only concerns drift correction):
      * discovery has no dependency on grid correction at all. */
-    demo_discovery_state_t discovery;
-    demo_discovery_init(&discovery);
+    ground_discovery_t discovery;
+    ground_discovery_init(&discovery);
 #if defined(CHOREO_USES_DISCOVERY) && !defined(DEMO_DISCOVERY_SINGLE_FINDER)
     /* Every robot's own crossing of a thin outline target counts (spill):
      * one entry edge is enough, no multi-poll confirmation. */
@@ -1529,7 +1529,7 @@ int main(void)
     for (uint32_t waited_ms = 0; ; waited_ms += WM_CYCLE_MS) {
         transport_drain(&wm, element_id);
         wm_tick(&wm, WM_CYCLE_MS);
-        demo_set_leds(&wm, SUBSTRATE_SIGNAL_NONE);
+        ground_set_leds(&wm, SUBSTRATE_SIGNAL_NONE);
 
         int fresh = demo_fresh_robot_peers(&wm);
         if (fresh >= n_total - 1) {
@@ -1806,7 +1806,7 @@ int main(void)
          * line_dark_seen (went dark at any point since the last tick).
          *
          * Independent of CONFIG_DEMO_GRID_CORRECTION — see the
-         * declaration site's comment. Gated on demo_discovery_in_safe_
+         * declaration site's comment. Gated on ground_discovery_in_safe_
          * zone(): a reflectance sensor cannot tell "dark surface" from
          * "no surface at all" — a robot that drifts off the physical
          * board edge during the search patrol must not self-declare
@@ -1852,7 +1852,7 @@ int main(void)
         /* Outline target (spill): its boundary can be crossed in well under
          * one tick, so also accept "went dark since the last tick" (Mini:
          * interrupt entry flags; Pro: background line watcher) — see
-         * demo_discovery_state_t::confirm_polls, set to 1 at init. */
+         * ground_discovery_t::confirm_polls, set to 1 at init. */
         dark_now = dark_now || line_dark_seen;
 #else
         /* leak: its 120 mm disc is crossed over several ticks, so it uses
@@ -1862,11 +1862,11 @@ int main(void)
         /* Forward motion only, and not within 0.5 s of a backup — a robot
          * that is carried, lifted or rocking back on its wheels sees no
          * surface, which reads dark.  speed_cmd is last tick's command. */
-        bool motion_ok = demo_discovery_motion_ok(&discovery, speed_cmd,
+        bool motion_ok = ground_discovery_motion_ok(&discovery, speed_cmd,
                                                    WM_CYCLE_MS);
-        demo_discovery_detect(&discovery,
+        ground_discovery_detect(&discovery,
                                discovery_armed && motion_ok && dark_now &&
-                               demo_discovery_in_safe_zone(&odo));
+                               ground_discovery_in_safe_zone(&odo));
         if (!was_discovered && discovery.discovered) {
             own_state.discovered = true;
 #ifdef CHOREO_USES_LANDMARKS
@@ -2026,7 +2026,7 @@ int main(void)
         bool self_referential = choreo_current_goal_type() == CHOREO_GOAL_HOLD;
         if ((quorum_up || self_referential) &&
             dir->type == TAPESTRY_BSE_DIRECTIVE_MOVE_TO_POINT) {
-            demo_track_target(&wm, &odo, dir->target.x, dir->target.y,
+            ground_track_target(&wm, &odo, dir->target.x, dir->target.y,
                               &speed_cmd, &rate_cmd);
         } else {
             /* IDLE (script complete) or a peer-referential goal frozen by
@@ -2138,7 +2138,7 @@ int main(void)
             .angular = { .z = rate_cmd  },
         };
         substrate_move(&twist);
-        demo_set_leds(&wm, choreo_current_indicator());
+        ground_set_leds(&wm, choreo_current_indicator());
         demo_display_position(&odo);
 
         gossip_accum += WM_CYCLE_MS;

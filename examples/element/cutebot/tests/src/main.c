@@ -2,7 +2,7 @@
  * main.c — formation.c unit tests (no hardware, no BLE radio)
  *
  * Covers:
- *   - demo_track_target()   the differential-drive go-to-point law
+ *   - ground_track_target()   the differential-drive go-to-point law
  *                           (arrival snap, trapezoidal approach, emergency
  *                           repulsion backstop, the exact-180-degree
  *                           reverse case, the keep-out around a
@@ -13,7 +13,7 @@
  *                           see that test's comment for why this matters
  *   - ring.choreo.toml      (hold -> form(circle,collective) -> hold),
  *                           run end-to-end through REAL demo_odometry_t +
- *                           demo_track_target + demo_odometry_update
+ *                           ground_track_target + demo_odometry_update
  *                           integration (not a teleporting perfect
  *                           tracker) — the actual control loop main.c
  *                           runs, so a script that "completes" here is
@@ -87,7 +87,7 @@ static float dist2d(float ax, float ay, float bx, float by)
     return sqrtf((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
 }
 
-/* ── demo_track_target ────────────────────────────────────────────────────── */
+/* ── ground_track_target ────────────────────────────────────────────────────── */
 
 /* odo starts at (0, 50), not (0, 0): a differential-drive robot turns
  * and drives simultaneously (not turn-then-drive), so approaching this
@@ -112,12 +112,12 @@ ZTEST(formation_field, test_track_converges_off_axis)
     odo.heading = M_PI_F - 0.4f;   /* mostly facing away, off-axis */
 
     float speed, rate;
-    demo_track_target(&wm, &odo, 30.0f, 50.0f, &speed, &rate);
+    ground_track_target(&wm, &odo, 30.0f, 50.0f, &speed, &rate);
     zassert_true(fabsf(rate) > 0.01f, "must turn when facing away");
 
     bool converged = false;
     for (int i = 0; i < 400 && !converged; i++) {
-        demo_track_target(&wm, &odo, 30.0f, 50.0f, &speed, &rate);
+        ground_track_target(&wm, &odo, 30.0f, 50.0f, &speed, &rate);
         demo_odometry_update(&odo, speed, rate, DT_MS);
         converged = dist2d(odo.x, odo.y, 30.0f, 50.0f) < DEMO_TRACK_ARRIVE_EPS + 0.5f;
     }
@@ -164,7 +164,7 @@ ZTEST(formation_field, test_track_reform_after_departure_id2_of_4)
     float speed, rate;
     bool converged = false;
     for (int i = 0; i < 400 && !converged; i++) {
-        demo_track_target(&wm, &odo, target_x, target_y, &speed, &rate);
+        ground_track_target(&wm, &odo, target_x, target_y, &speed, &rate);
         demo_odometry_update(&odo, speed, rate, DT_MS);
         converged = dist2d(odo.x, odo.y, target_x, target_y) < DEMO_TRACK_ARRIVE_EPS + 0.5f;
     }
@@ -189,7 +189,7 @@ ZTEST(formation_field, test_track_reform_after_departure_id3_of_4)
     float speed, rate;
     bool converged = false;
     for (int i = 0; i < 400 && !converged; i++) {
-        demo_track_target(&wm, &odo, target_x, target_y, &speed, &rate);
+        ground_track_target(&wm, &odo, target_x, target_y, &speed, &rate);
         demo_odometry_update(&odo, speed, rate, DT_MS);
         converged = dist2d(odo.x, odo.y, target_x, target_y) < DEMO_TRACK_ARRIVE_EPS + 0.5f;
     }
@@ -225,7 +225,7 @@ ZTEST(formation_field, test_track_reform_after_departure_id1_of_4_worst_case)
     float speed, rate;
     bool converged = false;
     for (int i = 0; i < 400 && !converged; i++) {
-        demo_track_target(&wm, &odo, target_x, target_y, &speed, &rate);
+        ground_track_target(&wm, &odo, target_x, target_y, &speed, &rate);
         demo_odometry_update(&odo, speed, rate, DT_MS);
         converged = dist2d(odo.x, odo.y, target_x, target_y) < DEMO_TRACK_ARRIVE_EPS + 0.5f;
     }
@@ -247,13 +247,13 @@ ZTEST(formation_field, test_track_reverses_when_exactly_behind)
     odo.heading = M_PI_F;
 
     float speed, rate;
-    demo_track_target(&wm, &odo, 30.0f, 0.0f, &speed, &rate);
+    ground_track_target(&wm, &odo, 30.0f, 0.0f, &speed, &rate);
     zassert_within(rate, 0.0f, EPS, "exactly behind: no turn possible");
     zassert_true(speed < 0.0f, "exactly behind: must reverse toward it");
 
     bool converged = false;
     for (int i = 0; i < 400 && !converged; i++) {
-        demo_track_target(&wm, &odo, 30.0f, 0.0f, &speed, &rate);
+        ground_track_target(&wm, &odo, 30.0f, 0.0f, &speed, &rate);
         demo_odometry_update(&odo, speed, rate, DT_MS);
         converged = dist2d(odo.x, odo.y, 30.0f, 0.0f) < DEMO_TRACK_ARRIVE_EPS + 0.5f;
     }
@@ -268,7 +268,7 @@ ZTEST(formation_field, test_track_arrival_zeroes_output)
     odo.heading = 0.5f;
 
     float speed, rate;
-    demo_track_target(&wm, &odo, 30.5f, 0.0f, &speed, &rate);
+    ground_track_target(&wm, &odo, 30.5f, 0.0f, &speed, &rate);
     zassert_within(speed, 0.0f, EPS, "must hold still inside arrival eps");
     zassert_within(rate, 0.0f, EPS, "must hold still inside arrival eps");
 }
@@ -298,13 +298,13 @@ ZTEST(formation_field, test_track_repulsion_overpowers_attraction_collinear)
     odo.heading = 0.0f;
 
     float speed, rate;
-    demo_track_target(&wm, &odo, 75.0f, 50.0f, &speed, &rate);
+    ground_track_target(&wm, &odo, 75.0f, 50.0f, &speed, &rate);
     zassert_true(speed < 0.0f,
                  "a peer dead ahead inside MIN_SEP must override forward "
                  "attraction with reverse");
 
     wm_reset();   /* baseline: no peer -> forward */
-    demo_track_target(&wm, &odo, 75.0f, 50.0f, &speed, &rate);
+    ground_track_target(&wm, &odo, 75.0f, 50.0f, &speed, &rate);
     zassert_true(speed > 0.0f, "without the peer, attraction alone drives forward");
 }
 
@@ -322,14 +322,14 @@ ZTEST(formation_field, test_track_repulsion_steers_off_axis)
     odo.heading = 0.0f;
 
     float speed, rate;
-    demo_track_target(&wm, &odo, 75.0f, 50.0f, &speed, &rate);
+    ground_track_target(&wm, &odo, 75.0f, 50.0f, &speed, &rate);
     zassert_true(fabsf(rate) > 0.01f,
                  "an off-axis close peer must perturb the heading command");
 }
 
 ZTEST(formation_field, test_track_ignores_stale_peer_repulsion)
 {
-    /* demo_track_target has no hold-on-stale gate (staleness handling
+    /* ground_track_target has no hold-on-stale gate (staleness handling
      * belongs to the caller's quorum mapping — see formation.h) — a
      * stale peer must simply not contribute repulsion, not silently
      * freeze the drive. */
@@ -341,7 +341,7 @@ ZTEST(formation_field, test_track_ignores_stale_peer_repulsion)
     odo.heading = 0.0f;
 
     float speed, rate;
-    demo_track_target(&wm, &odo, 50.0f, 0.0f, &speed, &rate);
+    ground_track_target(&wm, &odo, 50.0f, 0.0f, &speed, &rate);
     zassert_true(speed > 0.0f,
                  "a stale peer must not contribute repulsion");
 }
@@ -364,14 +364,14 @@ ZTEST(formation_field, test_stationary_keepout_is_smaller_than_a_robots)
 
     wm_reset();
     demo_odometry_init(&odo, 30.0f, 50.0f);
-    demo_track_target(&wm, &odo, 80.0f, 50.0f, &s_free, &r_free);
+    ground_track_target(&wm, &odo, 80.0f, 50.0f, &s_free, &r_free);
 
     wm_set_peer(5, 30.0f, 70.0f, false);
-    demo_track_target(&wm, &odo, 80.0f, 50.0f, &s_robot, &r_robot);
+    ground_track_target(&wm, &odo, 80.0f, 50.0f, &s_robot, &r_robot);
 
     wm_reset();
     wm_set_stationary(31, 30.0f, 70.0f, false);
-    demo_track_target(&wm, &odo, 80.0f, 50.0f, &s_post, &r_post);
+    ground_track_target(&wm, &odo, 80.0f, 50.0f, &s_post, &r_post);
 
     zassert_true(fabsf(s_robot - s_free) > 1e-3f || fabsf(r_robot - r_free) > 1e-3f,
                  "a robot peer 20 units away should repel");
@@ -400,7 +400,7 @@ ZTEST(formation_field, test_head_on_stops_clear_of_a_stationary_peer)
 
         float min_d = 1e9f, speed, rate;
         for (int i = 0; i < 400; i++) {
-            demo_track_target(&wm, &odo, 90.0f, 50.0f, &speed, &rate);
+            ground_track_target(&wm, &odo, 90.0f, 50.0f, &speed, &rate);
             demo_odometry_update(&odo, speed, rate, DT_MS);
             min_d = fminf(min_d, dist2d(odo.x, odo.y, 70.0f, 50.0f));
         }
@@ -414,56 +414,56 @@ ZTEST(formation_field, test_head_on_stops_clear_of_a_stationary_peer)
 
 ZTEST(formation_field, test_discovery_ignores_a_single_poll_glitch)
 {
-    demo_discovery_state_t st;
-    demo_discovery_init(&st);
+    ground_discovery_t st;
+    ground_discovery_init(&st);
 
-    zassert_false(demo_discovery_detect(&st, true),
+    zassert_false(ground_discovery_detect(&st, true),
                   "one dark poll alone must not confirm (DEMO_DISCOVERY_"
                   "CONFIRM_POLLS=2)");
     zassert_false(st.discovered);
 
     /* Drops back to bright — the glitch must not leave a partial count
      * that a LATER, unrelated dark poll could complete. */
-    zassert_false(demo_discovery_detect(&st, false));
+    zassert_false(ground_discovery_detect(&st, false));
     zassert_equal(st.consecutive_dark_polls, 0,
                   "a bright poll must reset the consecutive-dark counter");
 }
 
 ZTEST(formation_field, test_discovery_confirms_after_consecutive_dark_polls)
 {
-    demo_discovery_state_t st;
-    demo_discovery_init(&st);
+    ground_discovery_t st;
+    ground_discovery_init(&st);
 
     for (uint32_t i = 0; i < DEMO_DISCOVERY_CONFIRM_POLLS - 1u; i++) {
-        zassert_false(demo_discovery_detect(&st, true),
+        zassert_false(ground_discovery_detect(&st, true),
                       "must not confirm before CONFIRM_POLLS consecutive "
                       "dark polls");
     }
-    zassert_true(demo_discovery_detect(&st, true),
+    zassert_true(ground_discovery_detect(&st, true),
                 "must confirm on the CONFIRM_POLLS-th consecutive dark poll");
     zassert_true(st.discovered);
 }
 
 ZTEST(formation_field, test_discovery_is_sticky_once_confirmed)
 {
-    demo_discovery_state_t st;
-    demo_discovery_init(&st);
+    ground_discovery_t st;
+    ground_discovery_init(&st);
 
     for (uint32_t i = 0; i < DEMO_DISCOVERY_CONFIRM_POLLS; i++) {
-        demo_discovery_detect(&st, true);
+        ground_discovery_detect(&st, true);
     }
     zassert_true(st.discovered);
 
     /* An element does not un-discover — matches element_state_t::
      * discovered's own doc (wire v6). */
-    zassert_true(demo_discovery_detect(&st, false),
+    zassert_true(ground_discovery_detect(&st, false),
                 "must stay discovered even once the sensor reads bright "
                 "again (driven off the marker)");
     zassert_true(st.discovered);
 }
 
 /*
- * demo_discovery_in_safe_zone — bench-confirmed 2026-09-16: lifting the
+ * ground_discovery_in_safe_zone — bench-confirmed 2026-09-16: lifting the
  * robot clear of the board reads L=1 R=1, identical to the real marker
  * (a reflectance sensor cannot tell "dark surface" from "no surface").
  * The safe zone is the checkered play area ([DEMO_SQUARE_UNITS,
@@ -474,7 +474,7 @@ ZTEST(formation_field, test_discovery_safe_zone_true_at_arena_center)
 {
     demo_odometry_t odo;
     demo_odometry_init(&odo, 50.0f, 50.0f);
-    zassert_true(demo_discovery_in_safe_zone(&odo));
+    zassert_true(ground_discovery_in_safe_zone(&odo));
 }
 
 ZTEST(formation_field, test_discovery_safe_zone_false_in_the_border_ring)
@@ -485,16 +485,16 @@ ZTEST(formation_field, test_discovery_safe_zone_false_in_the_border_ring)
      * the real robot off-board) — must be rejected even though the
      * commanded-force fence itself wouldn't veto here yet. */
     demo_odometry_init(&odo, 3.0f, 50.0f);
-    zassert_false(demo_discovery_in_safe_zone(&odo));
+    zassert_false(ground_discovery_in_safe_zone(&odo));
 
     demo_odometry_init(&odo, 97.0f, 50.0f);
-    zassert_false(demo_discovery_in_safe_zone(&odo));
+    zassert_false(ground_discovery_in_safe_zone(&odo));
 
     demo_odometry_init(&odo, 50.0f, 3.0f);
-    zassert_false(demo_discovery_in_safe_zone(&odo));
+    zassert_false(ground_discovery_in_safe_zone(&odo));
 
     demo_odometry_init(&odo, 50.0f, 97.0f);
-    zassert_false(demo_discovery_in_safe_zone(&odo));
+    zassert_false(ground_discovery_in_safe_zone(&odo));
 }
 
 ZTEST(formation_field, test_discovery_safe_zone_boundary_is_inclusive)
@@ -505,66 +505,66 @@ ZTEST(formation_field, test_discovery_safe_zone_boundary_is_inclusive)
      * playing surface itself is trusted, only the border ring beyond it
      * is not. */
     demo_odometry_init(&odo, DEMO_SQUARE_UNITS, 50.0f);
-    zassert_true(demo_discovery_in_safe_zone(&odo));
+    zassert_true(ground_discovery_in_safe_zone(&odo));
 
     demo_odometry_init(&odo, WORLD_SIZE - DEMO_SQUARE_UNITS, 50.0f);
-    zassert_true(demo_discovery_in_safe_zone(&odo));
+    zassert_true(ground_discovery_in_safe_zone(&odo));
 }
 
 /* Outline targets (spill): one poll is enough when confirm_polls == 1. */
 ZTEST(formation_field, test_discovery_confirm_polls_of_one_latches_on_a_single_hit)
 {
-    demo_discovery_state_t st;
-    demo_discovery_init(&st);
+    ground_discovery_t st;
+    ground_discovery_init(&st);
     zassert_equal(st.confirm_polls, DEMO_DISCOVERY_CONFIRM_POLLS,
                   "default confirm count comes from the macro");
     st.confirm_polls = 1u;
-    zassert_true(demo_discovery_detect(&st, true),
+    zassert_true(ground_discovery_detect(&st, true),
                  "a single hit must latch when confirm_polls == 1");
 }
 
 /* Only FORWARD motion may discover. */
 ZTEST(formation_field, test_discovery_motion_ok_requires_forward_motion)
 {
-    demo_discovery_state_t st;
-    demo_discovery_init(&st);
-    zassert_true(demo_discovery_motion_ok(&st, 0.5f, 100u));
-    zassert_false(demo_discovery_motion_ok(&st, 0.0f, 100u),
+    ground_discovery_t st;
+    ground_discovery_init(&st);
+    zassert_true(ground_discovery_motion_ok(&st, 0.5f, 100u));
+    zassert_false(ground_discovery_motion_ok(&st, 0.0f, 100u),
                   "stationary (lifted / carried) cannot discover");
-    zassert_false(demo_discovery_motion_ok(&st, 0.01f, 100u),
+    zassert_false(ground_discovery_motion_ok(&st, 0.01f, 100u),
                   "below the minimum speed counts as stationary");
 }
 
 /* A backup rocks the front up; detection stays off for the hold-off. */
 ZTEST(formation_field, test_discovery_motion_ok_holds_off_after_a_backup)
 {
-    demo_discovery_state_t st;
-    demo_discovery_init(&st);
+    ground_discovery_t st;
+    ground_discovery_init(&st);
 
-    zassert_false(demo_discovery_motion_ok(&st, -0.3f, 100u), "reversing");
+    zassert_false(ground_discovery_motion_ok(&st, -0.3f, 100u), "reversing");
     /* Forward again immediately — still inside the 500 ms hold-off. */
     for (uint32_t t = 100u; t < DEMO_DISCOVERY_BACKUP_HOLDOFF_MS; t += 100u) {
-        zassert_false(demo_discovery_motion_ok(&st, 0.5f, 100u),
+        zassert_false(ground_discovery_motion_ok(&st, 0.5f, 100u),
                       "still held off %u ms after the backup", (unsigned)t);
     }
-    zassert_true(demo_discovery_motion_ok(&st, 0.5f, 100u),
+    zassert_true(ground_discovery_motion_ok(&st, 0.5f, 100u),
                  "detection resumes once the hold-off has elapsed");
 }
 
 ZTEST(formation_field, test_discovery_backup_restarts_the_holdoff)
 {
-    demo_discovery_state_t st;
-    demo_discovery_init(&st);
-    demo_discovery_motion_ok(&st, -0.3f, 100u);
+    ground_discovery_t st;
+    ground_discovery_init(&st);
+    ground_discovery_motion_ok(&st, -0.3f, 100u);
     for (int i = 0; i < 3; i++) {
-        demo_discovery_motion_ok(&st, 0.5f, 100u);
+        ground_discovery_motion_ok(&st, 0.5f, 100u);
     }
-    demo_discovery_motion_ok(&st, -0.3f, 100u);   /* second backup */
+    ground_discovery_motion_ok(&st, -0.3f, 100u);   /* second backup */
     for (int i = 0; i < 4; i++) {
-        zassert_false(demo_discovery_motion_ok(&st, 0.5f, 100u),
+        zassert_false(ground_discovery_motion_ok(&st, 0.5f, 100u),
                       "hold-off restarted by the second backup");
     }
-    zassert_true(demo_discovery_motion_ok(&st, 0.5f, 100u));
+    zassert_true(ground_discovery_motion_ok(&st, 0.5f, 100u));
 }
 
 /* ── demo_junction_correct (Cutebot Pro's I2C 4-way sensor) ───────────────── */
@@ -648,9 +648,9 @@ ZTEST_SUITE(formation_field, NULL, NULL, NULL, NULL, NULL);
  * What IS practical, and what this suite does: simulate each element's
  * FULL script run in ISOLATION, against the other 3 elements' STARTING
  * positions held STATIC for that whole run (same technique this file's
- * other demo_track_target tests already use via wm_set_peer — a fixed
+ * other ground_track_target tests already use via wm_set_peer — a fixed
  * peer, never moved). This exercises the real production path
- * (scr_tick/choreo_tick/demo_track_target/demo_odometry_update, not a
+ * (scr_tick/choreo_tick/ground_track_target/demo_odometry_update, not a
  * teleporting perfect tracker) and is exactly what ring.choreo.toml's
  * frame=collective needs to be meaningfully checkable: the centroid a
  * static peer set produces is a fixed, predictable number, so "did this
@@ -674,7 +674,7 @@ static float sim_tick(scr_state_t *scr, demo_odometry_t *odo, element_id_t id)
     const tapestry_bse_directive_t *dir = choreo_get_directive();
     float speed = 0.0f, rate = 0.0f;
     if (dir->type == TAPESTRY_BSE_DIRECTIVE_MOVE_TO_POINT) {
-        demo_track_target(&wm, odo, dir->target.x, dir->target.y, &speed, &rate);
+        ground_track_target(&wm, odo, dir->target.x, dir->target.y, &speed, &rate);
     }
     demo_odometry_update(odo, speed, rate, DT_MS);
     return dist2d(odo->x, odo->y, dir->target.x, dir->target.y);

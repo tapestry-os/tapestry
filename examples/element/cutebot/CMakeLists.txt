@@ -17,6 +17,7 @@ set(TAPESTRY_OS_BOARDS    ${TAPESTRY_OS_ROOT}/boards)
 target_sources(app PRIVATE
     src/main.c
     src/formation.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../ground/ground.c   # shared ground-element core
     ${TAPESTRY_OS_CSM}/world_model.c
     ${TAPESTRY_OS_CSM}/facts.c
     ${TAPESTRY_OS_TRANSPORT}/transport.c
@@ -85,7 +86,8 @@ target_include_directories(app PRIVATE
     ${TAPESTRY_OS_CSM}                             # world_model.c; types via <tapestry/csm.h>
     ${TAPESTRY_OS_TRANSPORT}                       # gossip.h, transceiver_ble.h, net_init.h
     ${TAPESTRY_OS_BOARDS}/bbc_microbit_v2          # cutebot.h
-    src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../ground           # ground.h
+    src                                            # formation.h, ground_config.h
 )
 
 target_link_libraries(app PRIVATE m)
