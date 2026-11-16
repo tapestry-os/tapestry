@@ -68,10 +68,48 @@
 /* The checkered play area: the whole border ring is drift margin. */
 #define GROUND_SAFE_ZONE_MARGIN            DEMO_SQUARE_UNITS
 
-/* ── Logging: same "formation" log module as before the move ─────────────── */
+/* ── Element loop (ground_element.h) ─────────────────────────────────────── */
 
-#define GROUND_LOG_MODULE()   LOG_MODULE_DECLARE(formation, LOG_LEVEL_DBG)
+/* quorum_min/quorum_target from Kconfig (default 1/1): the scripts only ever
+ * need one fresh peer, same threshold cf21bl-formation and webots-formation
+ * use. */
+#define GROUND_QUORUM_MIN      CONFIG_TAPESTRY_QUORUM_MIN
+#define GROUND_QUORUM_TARGET   CONFIG_TAPESTRY_QUORUM_TARGET
+/* SCR_CAP_ACTUATOR satisfies CHOREO_CAP_LOCOMOTION; SCR_CAP_ABS_POSITION
+ * satisfies FORM's frame=absolute — honestly but weakly: the Cutebot's
+ * "absolute position" is dead reckoning from compute_start_pos()'s shared
+ * seed formula (main.c), and drifts over a long mission. */
+#define GROUND_SCR_CAPS        (SCR_CAP_ACTUATOR | SCR_CAP_ABS_POSITION)
+/* FORM slots stay on the checkered play area. */
+#define GROUND_FORM_BOUNDS_MARGIN DEMO_SQUARE_UNITS
+/* CONFIG_I2C is this app's proxy for "building for the physical Cutebot",
+ * whose line sensors detect the leak/spill target. */
+#ifdef CONFIG_I2C
+#define GROUND_HAS_TARGET_SENSOR 1
+#endif
+
+/* ── Logging: the same log modules as before the move ────────────────────── */
+
+#define GROUND_LOG_MODULE()         LOG_MODULE_DECLARE(formation, LOG_LEVEL_DBG)
+#define GROUND_ELEMENT_LOG_MODULE() LOG_MODULE_DECLARE(demo, LOG_LEVEL_INF)
 #define GROUND_LOG_DBG(...)   LOG_DBG(__VA_ARGS__)
 #define GROUND_LOG_INF(...)   LOG_INF(__VA_ARGS__)
+#define GROUND_LOG_WRN(...)   LOG_WRN(__VA_ARGS__)
+#define GROUND_LOG_ERR(...)   LOG_ERR(__VA_ARGS__)
+
+/* A log line that is also a debug EVENT: with CONFIG_DEMO_BLE_DEBUG it is
+ * mirrored into the wireless text stream (ble_debug.h) for untethered
+ * runs. Kept to state changes — the 1 Hz trace stays serial-only (the
+ * status packet carries its numbers). */
+#ifdef CONFIG_DEMO_BLE_DEBUG
+#include "ble_debug.h"
+#define GROUND_EVT(level, ...)               \
+    do {                                     \
+        LOG_##level(__VA_ARGS__);            \
+        ble_debug_printf(__VA_ARGS__);       \
+    } while (0)
+#else
+#define GROUND_EVT(level, ...) LOG_##level(__VA_ARGS__)
+#endif
 
 #endif /* TAPESTRY_CUTEBOT_GROUND_CONFIG_H */
