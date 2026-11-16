@@ -131,6 +131,14 @@ void ground_element_negotiate(ground_element_t *g)
     int n_total;
     element_id_t element_id = transport_negotiate_id(&n_total);
 
+#ifdef GROUND_ALLOW_SOLO
+    /* Bring-up of a single robot: run the script alone instead of waiting
+     * for a peer that does not exist. */
+    if (n_total < 2) {
+        GROUND_EVT(WRN, "id=%u auto-ID heard NO peers — running solo",
+                   (unsigned)element_id);
+    }
+#else
     if (n_total < 2) {
         /* Auto-ID heard nobody. When robots are flashed or switched on one
          * after another, staggered boots are the NORMAL case, not a rare
@@ -152,6 +160,7 @@ void ground_element_negotiate(ground_element_t *g)
                    (unsigned)element_id, n_total);
         substrate_set_signal(SUBSTRATE_SIGNAL_ACTIVE);
     }
+#endif
 
     g->id      = element_id;
     g->n_total = n_total;
