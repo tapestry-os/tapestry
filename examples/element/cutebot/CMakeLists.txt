@@ -2,13 +2,13 @@ cmake_minimum_required(VERSION 3.20.0)
 
 if("${BOARD}" STREQUAL "bbc_microbit_v2")
     list(APPEND EXTRA_DTC_OVERLAY_FILE
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../tapestry-os/boards/bbc_microbit_v2/bbc_microbit_v2.overlay)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../tapestry-os/boards/bbc_microbit_v2/bbc_microbit_v2.overlay)
 endif()
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(tapestry_cutebot_formation)
 
-set(TAPESTRY_OS_ROOT      ${CMAKE_CURRENT_SOURCE_DIR}/../../tapestry-os)
+set(TAPESTRY_OS_ROOT      ${CMAKE_CURRENT_SOURCE_DIR}/../../../tapestry-os)
 set(TAPESTRY_OS_CSM       ${TAPESTRY_OS_ROOT}/subsys/csm)
 set(TAPESTRY_OS_TRANSPORT ${TAPESTRY_OS_ROOT}/subsys/transport)
 set(TAPESTRY_OS_BOARDS    ${TAPESTRY_OS_ROOT}/boards)
@@ -31,7 +31,7 @@ if(CONFIG_DEMO_MODE_CHOREO)
         ${TAPESTRY_OS_ROOT}/subsys/choreo/choreo.c
     )
     target_include_directories(app PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/include   # <tapestry/choreo.h>
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../sdk/include   # <tapestry/choreo.h>
     )
     # Both #ifndef-guarded in core choreo.c/choreo.h with a documented
     # "must stay equal" invariant between them — overridden here (app-

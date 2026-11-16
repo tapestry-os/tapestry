@@ -1,7 +1,7 @@
 /*
  * tracker.c — see formation.h. demo_track_target/demo_arena_fence/
  * demo_force_to_twist are unmodified from
- * examples/cutebot-formation/src/formation.c.
+ * examples/element/cutebot/src/formation.c.
  */
 
 #include "formation.h"
@@ -10,7 +10,7 @@
 #include <stdbool.h>
 
 /* File-local — same values and same scope (never exported via the
- * hardware formation.h either) as cutebot-formation/src/formation.c. */
+ * hardware formation.h either) as element/cutebot/src/formation.c. */
 #define FORCE_TO_SPEED  0.6f
 #define TURN_GAIN       12.0f
 #define MIN_STICTION    22
@@ -27,7 +27,7 @@ void demo_odometry_init(demo_odometry_t *odo, float x, float y)
     odo->heading = 0.0f;
 }
 
-/* See cutebot-formation/src/formation.c's demo_arena_fence doc: veto the
+/* See element/cutebot/src/formation.c's demo_arena_fence doc: veto the
  * outward component of a commanded force once odo is within
  * DEMO_ARENA_FENCE_MARGIN of a [0, WORLD_SIZE] edge. Component-wise, not
  * radial — a safety backstop, not a precision behavior. */
@@ -51,7 +51,7 @@ static void demo_arena_fence(const demo_odometry_t *odo, float *fx, float *fy)
  * demo_force_to_twist — project a world-frame force onto the robot's
  * heading (forward/lateral), map to speed/turn, and snap any nonzero
  * result up to MIN_STICTION so commands actually overcome real motor
- * stiction — see cutebot-formation/src/formation.c's full doc for the
+ * stiction — see element/cutebot/src/formation.c's full doc for the
  * asymmetric-turn-stall rationale. Unmodified.
  */
 static void demo_force_to_twist(const demo_odometry_t *odo, float fx, float fy,

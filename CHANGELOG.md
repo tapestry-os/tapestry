@@ -10,8 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   never moves and has a fixed id. Auto-ID and the isolated-boot retry leave it
   out; Cutebots skip it in the start barrier and keep a smaller keep-out
   around it.
-- `examples/leak-sensor`: a fixed element whose button reports a leak as a
-  shared fact. Robots running `leak-sensor.choreo.toml` wait at home, ring the
+- `examples/element/stationary`: a fixed leak-sensor element whose button
+  reports a leak as a shared fact. Robots running `leak-sensor.choreo.toml` wait at home, ring the
   sensor, and go home when it clears.
 - L4 simulator: `--seed` gives each run its own reproducible random walk and
   is recorded in a new `seed` telemetry column. `reproduce_fig.sh` builds,
@@ -21,6 +21,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - README rewritten around physical collectives, with a Choreo quickstart that
   needs only Python. The L4 and L5 simulators have their own READMEs.
+- Examples split into demos and element firmware: choreo scripts now live in
+  `examples/formation/` (ring, form-grid) and `examples/leak/` (leak, spill,
+  leak-sensor), and the firmware that runs them in `examples/element/`
+  (`cutebot/`, was `cutebot-formation/`; `stationary/`, was `leak-sensor/`).
 
 ### Fixed
 - Auto-ID: a peer that finished negotiating during this element's window was

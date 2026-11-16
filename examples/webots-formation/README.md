@@ -125,7 +125,7 @@ What a new element needs, in a new `controllers/<substrate>/`:
 - A `.wbt` world instantiating that element's proto instead of `Crazyflie {}`.
 
 `controllers/cutebot/` (world: `worlds/ring_cutebot.wbt`, script:
-`examples/cutebot-formation`'s `ring.choreo.toml`) is a second, ground-element worked
+`examples/element/cutebot`'s `ring.choreo.toml`) is a second, ground-element worked
 example of exactly this pattern — a differential-drive Cutebot instead of a flying
 `cf21bl`. Its body is `protos/CutebotRover.proto`, and the arena is
 `protos/ChessboardFloor.proto` (a template PROTO reproducing the real measured
@@ -146,7 +146,7 @@ on real hardware via the `substrate_identify()` LED blink, so this harness exist
 observe the gossip → `scr_tick` → `bse.c` task_slot/FORM-vertex path downstream of a
 known-good ID, not to re-verify negotiation). `controllers/cutebot/tracker.c` is a
 trim of `demo_track_target()` (turn-then-drive differential-drive tracking) from
-`cutebot-formation/src/formation.c`, not `common/tracker.c` — that file's
+`element/cutebot/src/formation.c`, not `common/tracker.c` — that file's
 `demo_choreo_track()` is a different, holonomic algorithm specific to `cf21bl`.
 Own `ci-check-cutebot/` mirrors `ci-check/` for compile-only CI coverage.
 

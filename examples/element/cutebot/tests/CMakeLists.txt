@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(test_cutebot_formation)
 
-set(TAPESTRY_OS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../../tapestry-os)
+set(TAPESTRY_OS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../../../tapestry-os)
 
 target_sources(app PRIVATE
     src/main.c
@@ -23,7 +23,7 @@ target_sources(app PRIVATE
 
 target_include_directories(app PRIVATE
     ${TAPESTRY_OS_ROOT}/include                # <tapestry/csm.h>, <tapestry/substrate.h>
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../sdk/include   # <tapestry/choreo.h>
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../../sdk/include   # <tapestry/choreo.h>
     ${CMAKE_CURRENT_SOURCE_DIR}/../src)        # "formation.h"
 
 # No `target_link_libraries(app PRIVATE m)` here, however natural that

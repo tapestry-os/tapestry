@@ -175,7 +175,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: ./tapestry/examples/cf21bl-formation/build/test-formation/zephyr/zephyr.exe
 
-      # ── cutebot-formation formation field + choreo script ───────────────
+      # ── element/cutebot formation field + choreo script ───────────────
       # Same shape as cf21bl-formation's suite above: demo_track_target()'s
       # go-to-point law (arrival snap, trapezoidal approach, the exact-180-
       # degree-behind reverse case, emergency repulsion) plus the
@@ -186,16 +186,16 @@ jobs:
       # world_model.c, no Zephyr) but never previously run through an
       # actual west/native_sim build — this is that first real run.
 
-      - name: Build cutebot-formation formation-field + choreo unit tests
+      - name: Build element/cutebot formation-field + choreo unit tests
         working-directory: ${{ github.workspace }}
         run: |
           west build -b native_sim/native/64 \
-            --build-dir tapestry/examples/cutebot-formation/build/test-formation \
-            tapestry/examples/cutebot-formation/tests
+            --build-dir tapestry/examples/element/cutebot/build/test-formation \
+            tapestry/examples/element/cutebot/tests
 
-      - name: Run cutebot-formation formation-field + choreo unit tests
+      - name: Run element/cutebot formation-field + choreo unit tests
         working-directory: ${{ github.workspace }}
-        run: ./tapestry/examples/cutebot-formation/build/test-formation/zephyr/zephyr.exe
+        run: ./tapestry/examples/element/cutebot/build/test-formation/zephyr/zephyr.exe
 
       # ── cf21bl motor mixing ─────────────────────────────────────────────
       # Existing ztest suite (uniform-reduction saturation, yaw signs);
@@ -453,21 +453,21 @@ jobs:
             --build-dir tapestry/tapestry-scr-hw/build/hw-ap510 \
             tapestry/tapestry-scr-hw
 
-      # ── cutebot-formation example ─────────────────────────────────────
+      # ── element/cutebot example ─────────────────────────────────────
       # Compile-only (flashing requires physical hardware). DEMO_MODE_CHOREO
-      # is the only normal build mode (see examples/cutebot-formation/Kconfig)
+      # is the only normal build mode (see examples/element/cutebot/Kconfig)
       # — L5/L6/L7 driving ring.choreo.toml ("choreo-1"), run on real
       # hardware, which reached and held the ring; see that example's
       # README. The original L4-only spring-field showcase mode was removed
       # 2026-09-13 once choreo-1 matched and surpassed its hardware
       # behavior — there is no second mode to build here anymore.
 
-      - name: Build cutebot-formation (DEMO_MODE_CHOREO, default) — bbc_microbit_v2
+      - name: Build element/cutebot (DEMO_MODE_CHOREO, default) — bbc_microbit_v2
         working-directory: ${{ github.workspace }}
         run: |
           west build -b bbc_microbit_v2 \
-            --build-dir tapestry/examples/cutebot-formation/build/hw-mb \
-            tapestry/examples/cutebot-formation
+            --build-dir tapestry/examples/element/cutebot/build/hw-mb \
+            tapestry/examples/element/cutebot
 
       # ── Crazyflie 2.1 Brushless (STM32F405 / Cortex-M4F) ────────────────
       # Compile-only: the full stabilizer/lighthouse/PM board stack via the

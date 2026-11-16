@@ -1,12 +1,12 @@
 """
 test_cutebot_discovery_scripts.py — the REAL authored spill / leak scripts
-(examples/cutebot-formation/{spill,leak}.choreo.toml) driven end-to-end
+(examples/element/cutebot/{spill,leak}.choreo.toml) driven end-to-end
 through the Python Choreo engine, plus a check that the committed cutebot
 ring header stays free of the discovery define.
 
 Kept out of test_choreo.py / test_choreoc.py on purpose: those exercise the
 general engine and compiler, while these depend on files that live under
-examples/cutebot-formation.
+examples/element/cutebot.
 """
 
 import math
@@ -34,7 +34,7 @@ HEALTHY = scr(QUORUM_HEALTHY)
 # miss.  Steps are looked up BY NAME so a script edit that adds or reorders
 # legs doesn't silently retarget an assertion.
 #
-# examples/cutebot-formation/tests (the C ztest suite) is NOT where this
+# examples/element/cutebot/tests (the C ztest suite) is NOT where this
 # belongs: that suite's choreo_script.h is a single generated artifact
 # compiled from whichever ONE script is currently "active" — choreoc.py's
 # generated symbol names are fixed regardless of source script, so several
@@ -42,8 +42,8 @@ HEALTHY = scr(QUORUM_HEALTHY)
 # Positions are static here (no motion integration); this validates script
 # STRUCTURE.
 
-SPILL_TOML = REPO_ROOT / "examples" / "cutebot-formation" / "spill.choreo.toml"
-LEAK_TOML  = REPO_ROOT / "examples" / "cutebot-formation" / "leak.choreo.toml"
+SPILL_TOML = REPO_ROOT / "examples" / "leak" / "spill.choreo.toml"
+LEAK_TOML  = REPO_ROOT / "examples" / "leak" / "leak.choreo.toml"
 
 
 def _names(path, track=None):
@@ -247,15 +247,14 @@ def test_scripts_end_a_fruitless_lap_on_a_visible_searched_hold():
 # ── compiler output for the committed cutebot scripts ───────────────────────
 
 def test_committed_ring_header_has_no_discovery_define():
-    ring = REPO_ROOT / "examples" / "cutebot-formation" / "src" / "choreo_script.h"
+    ring = REPO_ROOT / "examples" / "element" / "cutebot" / "src" / "choreo_script.h"
     assert "CHOREO_USES_DISCOVERY" not in ring.read_text()
 
 
 def test_spill_and_leak_scripts_use_discovery_and_only_leak_reads_landmarks():
-    base = REPO_ROOT / "examples" / "cutebot-formation"
-    out = base / "src" / "choreo_script.h"
-    spill = choreoc.render(base / "spill.choreo.toml", out)[1]
-    leak = choreoc.render(base / "leak.choreo.toml", out)[1]
+    out = REPO_ROOT / "examples" / "element" / "cutebot" / "src" / "choreo_script.h"
+    spill = choreoc.render(SPILL_TOML, out)[1]
+    leak = choreoc.render(LEAK_TOML, out)[1]
     assert "#define CHOREO_USES_DISCOVERY" in spill
     assert "#define CHOREO_USES_LANDMARKS" not in spill
     assert "#define CHOREO_USES_DISCOVERY" in leak

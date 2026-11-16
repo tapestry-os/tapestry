@@ -4,7 +4,7 @@
 # documentation url: https://github.com/tapestry-os/tapestry/blob/main/examples/webots-formation/README.md
 # tags: static
 # A checkered floor matching the physical chessboard the ring formation was
-# measured against (see ../../cutebot-formation/src/formation.h's "Arena
+# measured against (see ../../element/cutebot/src/formation.h's "Arena
 # scale" comment for the real-world measurement this mirrors) -- an NxM
 # checkered interior plus a plain border ring `borderSquares` wide on every
 # side, all built from the SAME squareSize so the two regions tile flush.

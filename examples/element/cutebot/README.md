@@ -61,8 +61,8 @@ LEDs follow the active step's declared indicator effect
 To change the Choreo: edit `ring.choreo.toml`, then regenerate:
 
 ```sh
-python3 sdk/tools/choreoc.py tapestry/examples/cutebot-formation/ring.choreo.toml \
-    -o tapestry/examples/cutebot-formation/src/choreo_script.h
+python3 sdk/tools/choreoc.py tapestry/examples/formation/ring.choreo.toml \
+    -o tapestry/examples/element/cutebot/src/choreo_script.h
 ```
 
 Other scripts in this directory compile the same way (swap the `.toml` name;
@@ -101,9 +101,9 @@ untouched if you write the header to a scratch copy, or regenerate it
 back afterwards):
 
 ```sh
-python3 tapestry/sdk/tools/choreoc.py tapestry/examples/cutebot-formation/leak.choreo.toml \
-    -o tapestry/examples/cutebot-formation/src/choreo_script.h
-west build -b bbc_microbit_v2 tapestry/examples/cutebot-formation -p always \
+python3 tapestry/sdk/tools/choreoc.py tapestry/examples/leak/leak.choreo.toml \
+    -o tapestry/examples/element/cutebot/src/choreo_script.h
+west build -b bbc_microbit_v2 tapestry/examples/element/cutebot -p always \
     -- -DCONFIG_CUTEBOT_VARIANT_PRO=y -DEXTRA_CONF_FILE=ble_debug.conf
 ```
 
@@ -157,7 +157,7 @@ correction off; leak's spiral has its own rule, above):
 ### Stationary sensor: `leak-sensor.choreo.toml`
 
 A stationary **leak sensor**, a dev board running
-[`examples/leak-sensor`](../leak-sensor/README.md), sits on the board at a
+[`examples/element/stationary`](../stationary/README.md), sits on the board at a
 configured position. The robots first move out from the start cross to
 `home`, a radius-20 ring about the centre, and wait there until someone
 presses the sensor's button. Then they form a radius-20 ring around the
@@ -180,9 +180,9 @@ rebooting or dropping out does not count as a robot joining or leaving. The sens
 keeps it out of auto-ID's `n_total` and the start barrier.
 
 ```sh
-python3 tapestry/sdk/tools/choreoc.py tapestry/examples/cutebot-formation/leak-sensor.choreo.toml \
-    -o tapestry/examples/cutebot-formation/src/choreo_script.h
-west build -b bbc_microbit_v2 tapestry/examples/cutebot-formation -p always \
+python3 tapestry/sdk/tools/choreoc.py tapestry/examples/leak/leak-sensor.choreo.toml \
+    -o tapestry/examples/element/cutebot/src/choreo_script.h
+west build -b bbc_microbit_v2 tapestry/examples/element/cutebot -p always \
     -- -DCONFIG_CUTEBOT_VARIANT_PRO=y -DEXTRA_CONF_FILE=ble_debug.conf
 ```
 
@@ -221,7 +221,7 @@ where the board actually lies.
 
   Build with:
   ```sh
-  west build -b bbc_microbit_v2 tapestry/examples/cutebot-formation \
+  west build -b bbc_microbit_v2 tapestry/examples/element/cutebot \
     -- -DCONFIG_CUTEBOT_VARIANT_PRO=y
   ```
 
@@ -237,7 +237,7 @@ whole flash; re-measure if a micro:bit moves to another chassis.
 
 To measure a robot:
 ```sh
-west build -p always -b bbc_microbit_v2 -d build-cal tapestry/examples/cutebot-formation \
+west build -p always -b bbc_microbit_v2 -d build-cal tapestry/examples/element/cutebot \
   -- -DCONFIG_CUTEBOT_VARIANT_PRO=y -DCONFIG_DEMO_MODE_TURN_CALIBRATE=y \
      -DEXTRA_CONF_FILE=ble_debug.conf
 ```
@@ -269,7 +269,7 @@ One binary runs on all robots — no per-robot build flags needed.
 Run from the workspace root (`tapestry-workspace/`):
 
 ```sh
-west build -b bbc_microbit_v2 tapestry/examples/cutebot-formation
+west build -b bbc_microbit_v2 tapestry/examples/element/cutebot
 ```
 
 Builds `DEMO_MODE_CHOREO` by default — this is the only normal build mode
@@ -500,7 +500,7 @@ hold), driven through real `demo_odometry_t` + `demo_track_target` +
 matches `cf21bl-formation/tests`'s pattern.
 
 ```sh
-west build -p always -b native_sim/native/64 tapestry/examples/cutebot-formation/tests
+west build -p always -b native_sim/native/64 tapestry/examples/element/cutebot/tests
 ./build/zephyr/zephyr.exe
 ```
 

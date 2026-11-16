@@ -1,10 +1,10 @@
 /*
- * main.c — stationary leak sensor (examples/leak-sensor)
+ * main.c — stationary leak sensor (examples/element/stationary)
  *
  * A Tapestry element that never moves: a dev board placed on the robots'
  * board at a configured position (CONFIG_LEAK_SENSOR_X/Y), standing in for
  * a fixed leak detector.  Pressing sw0 reports a leak; the robots running
- * ../cutebot-formation/leak-sensor.choreo.toml then ring it.
+ * ../../../leak/leak-sensor.choreo.toml then ring it.
  *
  * What makes it an element the robots understand:
  *

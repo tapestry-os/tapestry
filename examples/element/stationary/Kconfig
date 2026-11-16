@@ -1,7 +1,7 @@
 mainmenu "Tapestry leak-sensor"
 
 source "Kconfig.zephyr"
-rsource "../../tapestry-os/subsys/transport/Kconfig"
+rsource "../../../tapestry-os/subsys/transport/Kconfig"
 
 config TAPESTRY_ELEMENT_ID
 	int "Element ID (fixed, not negotiated)"
@@ -19,7 +19,7 @@ config LEAK_SENSOR_X
 	default 70
 	help
 	  Where the sensor sits on the board, in the robots' [0, 100] world
-	  (examples/cutebot-formation: one chessboard square = 10 units,
+	  (examples/element/cutebot: one chessboard square = 10 units,
 	  centre (50, 50)). The robots learn it from this element's gossip and
 	  ring this point, so place the board where this says.
 

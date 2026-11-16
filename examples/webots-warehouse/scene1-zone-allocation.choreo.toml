@@ -8,10 +8,10 @@
 #
 # Units are METERS in the Webots world frame (bare numbers pass through
 # parse_length_m() unitless — see sdk/python/tapestry/script_toml.py), NOT
-# cutebot-formation's abstract [0, WORLD_SIZE] units. The AMR's position
+# element/cutebot's abstract [0, WORLD_SIZE] units. The AMR's position
 # comes from a Webots GPS, which is genuine absolute ground truth, so
 # abs_position below is an honest capability claim rather than
-# cutebot-formation's dead-reckoning stand-in.
+# element/cutebot's dead-reckoning stand-in.
 #
 # THE POINT OF THIS SCENE: no step below names an element, a zone, or a
 # fleet size. Each robot derives its own pick zone from scr_get_task_slot()
@@ -39,7 +39,7 @@
 choreo = "wh-zone-allocation"
 
 # Settle at the inbound dock before moving — the same opening beat
-# cf21bl-formation and cutebot-formation both use, and the window in which
+# cf21bl-formation and element/cutebot both use, and the window in which
 # gossip converges so swarm_size is 8 rather than whatever subset has been
 # heard from on tick one.
 [[steps]]
@@ -73,7 +73,7 @@ requires = ["locomotion", "abs_position"]
 
 # Hold the assigned zones. Script completion is quiescence, which this
 # platform maps to sitting still with zero commanded wheel velocity —
-# there is no "land" for a ground AMR (same mapping cutebot-formation
+# there is no "land" for a ground AMR (same mapping element/cutebot
 # makes; see controllers/rover/main.c).
 [[steps]]
 hold = { duration = "20s", requires = ["locomotion"] }

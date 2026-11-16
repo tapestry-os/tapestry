@@ -125,7 +125,7 @@ void substrate_set_power(substrate_power_state_t state);
  * called once, right after that identity is known and before motion
  * starts — e.g. so a person can then physically place/orient the element
  * correctly for a formation that assumes a specific id-to-position
- * mapping (see cutebot-formation's compute_start_pos()), instead of
+ * mapping (see element/cutebot's compute_start_pos()), instead of
  * guessing or pre-labelling hardware via a one-time serial connection.
  *
  * `ordinal` is caller-defined (typically element_id) — substrate has no

@@ -20,7 +20,7 @@
  *                           completing against physically plausible
  *                           motion, not just BSE's own achievement math.
  *
- * Build:  west build -p always -b native_sim tapestry/examples/cutebot-formation/tests
+ * Build:  west build -p always -b native_sim tapestry/examples/element/cutebot/tests
  *         (on a 64-bit-only host, e.g. the aarch64 Pi: -b native_sim/native/64)
  * Run:    ./build/zephyr/zephyr.exe
  *

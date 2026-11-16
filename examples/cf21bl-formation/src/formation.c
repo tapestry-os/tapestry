@@ -2,7 +2,7 @@
  * formation.c — CF21BL holonomic spring-field formation control
  *
  * See formation.h for the meters-based unit convention and why this
- * differs from examples/cutebot-formation's dead-reckoning approach.
+ * differs from examples/element/cutebot's dead-reckoning approach.
  */
 
 #include "formation.h"

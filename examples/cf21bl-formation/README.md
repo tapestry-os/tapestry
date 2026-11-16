@@ -9,7 +9,7 @@ nRF51822's syslink P2P radio channel.  Two build modes (Kconfig choice
   declarative L7 Choreo ("hold stations → exchange places → rest")
   drives the drones through the L6 Behavior Synthesis Engine.  **One
   binary for every drone** — element IDs are negotiated at boot over the
-  radio (same auto-ID protocol as `examples/cutebot-formation`).  See
+  radio (same auto-ID protocol as `examples/element/cutebot`).  See
   "Choreo demo" below.
 - **Showcase mode** (`-DCONFIG_DEMO_MODE_SHOWCASE=y`) — the
   flight-validated 2026-07 L4 spring-field showcase (line → rotating
@@ -286,7 +286,7 @@ west build -p always -b native_sim/native/64 tapestry/examples/cf21bl-formation/
    `cf21bl_stabilizer.c` itself, also independently per drone.
 
 **Units**: positions in this example are meters in the lighthouse world
-frame, NOT the abstract 0–100 logical-unit space `cutebot-formation`
+frame, NOT the abstract 0–100 logical-unit space `element/cutebot`
 uses — see the comment block at the top of `src/formation.h`.
 
 ## Requirements
@@ -471,7 +471,7 @@ Run in order; do not advance until the current stage passes.
 4. **3 drones, static formation hold** — `CONFIG_TAPESTRY_ELEMENT_COUNT=3`.
 5. **3 drones, formation maneuver** — perturb one drone (nudge or briefly
    override its target) and confirm the others react, analogous to
-   `examples/cutebot-formation`'s remove/rejoin test.
+   `examples/element/cutebot`'s remove/rejoin test.
 
 **Pass criteria per stage**: all drones hold their assigned spacing within
 the single-drone error envelope (~±0.5 m, self-recovering — see project
