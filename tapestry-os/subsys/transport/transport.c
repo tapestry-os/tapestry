@@ -13,6 +13,7 @@
  *   CONFIG_BT              → transceiver_ble.c  (BLE advertising / scan)
  *   CONFIG_NETWORKING      → transceiver_udp.c + net_init.c  (UDP broadcast)
  *   CONFIG_TAPESTRY_TRANSCEIVER_UART → transceiver_uart.c  (wired serial bus)
+ *   CONFIG_TAPESTRY_TRANSCEIVER_MARI → transceiver_mari.c  (DotBot, Mari + host relay)
  *   Any combination        → all matching backends; gossip_drain merges frames
  * Telemetry routing:
  *   CONFIG_NETWORKING → UDP unicast to collector (every cycle)
@@ -45,6 +46,10 @@
 
 #ifdef CONFIG_TAPESTRY_TRANSCEIVER_UART
 #include "transceiver_uart.h"
+#endif
+
+#ifdef CONFIG_TAPESTRY_TRANSCEIVER_MARI
+#include "transceiver_mari.h"
 #endif
 
 #include <zephyr/kernel.h>
@@ -118,6 +123,10 @@ int transport_init(void)
 
 #ifdef CONFIG_TAPESTRY_TRANSCEIVER_UART
     active[n_active++] = &transceiver_uart;
+#endif
+
+#ifdef CONFIG_TAPESTRY_TRANSCEIVER_MARI
+    active[n_active++] = &transceiver_mari;   /* DotBot: Mari via the host relay */
 #endif
 
 

@@ -41,6 +41,10 @@
  *                                             [0, WORLD_SIZE] (bse_set_form_bounds)
  *   GROUND_HAS_TARGET_SENSOR                  define when the element can detect
  *                                             a discovery target (leak/spill)
+ *   GROUND_ALLOW_SOLO                         define to run alone when auto-ID
+ *                                             hears no peer (single-robot
+ *                                             bring-up) instead of renegotiating
+ *                                             until one appears
  *   GROUND_ELEMENT_LOG_MODULE()               log module for ground_element.c
  *   GROUND_LOG_WRN(...), GROUND_LOG_ERR(...)  plain logs
  *   GROUND_EVT(level, ...)                    a log that is also a debug event

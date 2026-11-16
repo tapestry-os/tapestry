@@ -38,6 +38,7 @@ typedef enum {
     TRANSCEIVER_TYPE_CHEMICAL = 4,
     TRANSCEIVER_TYPE_SYSLINK  = 5,   /* nRF51 ESB P2P broadcast (CF21BL) */
     TRANSCEIVER_TYPE_UART     = 6,   /* wired multi-drop serial bus      */
+    TRANSCEIVER_TYPE_MARI     = 7,   /* Mari network via a host relay (DotBot) */
 } transceiver_type_t;
 
 /* ── Vtable ───────────────────────────────────────────────────────────────── */

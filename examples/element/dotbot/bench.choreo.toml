@@ -1,0 +1,68 @@
+# bench.choreo.toml — dead-reckoning check for one ground robot: drive a
+# measured right-angle path and hold at each corner long enough to measure
+# where the robot really is, against where it thinks it is (its event log
+# traces its estimate every 2 s).
+#
+#   cmake ... -DCHOREO=element/dotbot/bench -DDOTBOT_SOLO=ON -DDOTBOT_DEAD_RECKONING=ON
+#
+# Units are logical, 100 to the field side: 12.66 mm each on the default
+# dead-reckoning field (1266.25 mm), so 20 units = 25.3 cm. The robot starts
+# at (60, 50) facing +x (the Cutebot placement for a lone id 0: 12.7 cm from
+# the field centre, facing away from it); +y is its starting RIGHT.
+#
+#   start  (60, 50)
+#   A      (80, 50)   25.3 cm straight ahead
+#   B      (80, 70)   then 25.3 cm to its starting right
+#   home   (60, 50)   back to the start (diagonal, 35.8 cm)
+#
+# At each corner it stops for 10 s: mark the floor under its centre (the
+# wheel axle midpoint), and note its heading.
+
+choreo      = "bench"
+max_runtime = "3min"
+
+[[steps]]
+name = "start"
+hold = { duration = "5s", requires = ["locomotion"] }
+
+[[steps]]
+name = "to_a"
+[steps.move]
+target   = [80.0, 50.0, 0.0]
+until    = "achieved"
+eps      = 3.0      # must exceed the tracker's 1.97-unit arrival stop
+settle   = "1s"
+timeout  = "30s"
+requires = ["locomotion", "abs_position"]
+
+[[steps]]
+name = "at_a"
+hold = { duration = "10s", requires = ["locomotion"] }
+
+[[steps]]
+name = "to_b"
+[steps.move]
+target   = [80.0, 70.0, 0.0]
+until    = "achieved"
+eps      = 3.0      # must exceed the tracker's 1.97-unit arrival stop
+settle   = "1s"
+timeout  = "30s"
+requires = ["locomotion", "abs_position"]
+
+[[steps]]
+name = "at_b"
+hold = { duration = "10s", requires = ["locomotion"] }
+
+[[steps]]
+name = "to_home"
+[steps.move]
+target   = [60.0, 50.0, 0.0]
+until    = "achieved"
+eps      = 3.0      # must exceed the tracker's 1.97-unit arrival stop
+settle   = "1s"
+timeout  = "30s"
+requires = ["locomotion", "abs_position"]
+
+[[steps]]
+name = "at_home"
+hold = { duration = "60s", requires = ["locomotion"] }

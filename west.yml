@@ -14,3 +14,13 @@ manifest:
       url: https://github.com/zephyrproject-rtos/zephyr
       revision: v4.4.0-rc1
       import: true   # pulls in Zephyr's own manifest (HAL modules, etc.)
+
+    # Inria's DotBot board support and drivers (BSD-3-Clause), for
+    # examples/element/dotbot — a SwarmIT sandbox image, not a Zephyr app.
+    # Pinned to the commit DotBot-firmware 1.26.0 ships, which matches the
+    # swarmit 0.12.0 bootloader on the robots (see
+    # tapestry-os/boards/dotbot_v3/README.md before moving it).
+    - name: dotbot-libs
+      url: https://github.com/DotBots/DotBot-libs
+      revision: 228ce9a91884e73445ec6e087897d139fda9dc90
+      path: modules/lib/dotbot-libs

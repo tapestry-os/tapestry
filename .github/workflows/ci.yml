@@ -85,6 +85,11 @@ jobs:
       - name: Unit tests
         run: pytest sdk/tests
 
+      # The DotBot host relay's bundle format (no marilib needed); the same
+      # golden bundle is parsed by the C transceiver in the ztests job.
+      - name: DotBot relay tests
+        run: pytest -p no:cacheprovider examples/element/dotbot/tools
+
   ztests:
     name: Zephyr unit tests
     runs-on: ubuntu-22.04
@@ -214,6 +219,22 @@ jobs:
       - name: Run element/ground runtime-loop unit tests
         working-directory: ${{ github.workspace }}
         run: ./tapestry/examples/element/ground/build/test-element/zephyr/zephyr.exe
+
+      # ── element/dotbot Mari transceiver ─────────────────────────────────
+      # transceiver_mari.c with the SwarmIT calls stubbed: the relay's bundle
+      # format (the golden bundle the relay's pytest also checks), own-echo
+      # filtering, queue overflow, malformed input, uplink framing.
+
+      - name: Build element/dotbot transceiver unit tests
+        working-directory: ${{ github.workspace }}
+        run: |
+          west build -b native_sim/native/64 \
+            --build-dir tapestry/examples/element/dotbot/build/test-mari \
+            tapestry/examples/element/dotbot/tests
+
+      - name: Run element/dotbot transceiver unit tests
+        working-directory: ${{ github.workspace }}
+        run: ./tapestry/examples/element/dotbot/build/test-mari/zephyr/zephyr.exe
 
       # ── cf21bl motor mixing ─────────────────────────────────────────────
       # Existing ztest suite (uniform-reduction saturation, yaw signs);
@@ -486,6 +507,23 @@ jobs:
           west build -b bbc_microbit_v2 \
             --build-dir tapestry/examples/element/cutebot/build/hw-mb \
             tapestry/examples/element/cutebot
+
+      # ── DotBot v3 (nRF5340, SwarmIT sandbox) ────────────────────────────
+      # Not Zephyr: plain CMake + the Zephyr SDK's arm-zephyr-eabi GCC, against
+      # the dotbot-libs west project. Compile/link only (flashing is over the
+      # air to real robots). Both scripts' shapes: leak (discovery + facts)
+      # and the ring.
+
+      - name: Build element/dotbot — leak and ring
+        working-directory: ${{ github.workspace }}
+        run: |
+          GCC=$(find "$HOME" /opt -name arm-zephyr-eabi-gcc -type f 2>/dev/null | head -1)
+          for choreo in leak/leak formation/ring; do
+            cmake -S tapestry/examples/element/dotbot \
+              -B "tapestry/examples/element/dotbot/build/hw-${choreo//\//-}" -G Ninja \
+              -DCHOREO=$choreo -DTAPESTRY_ARM_GCC_PREFIX="${GCC%gcc}"
+            cmake --build "tapestry/examples/element/dotbot/build/hw-${choreo//\//-}"
+          done
 
       # ── Crazyflie 2.1 Brushless (STM32F405 / Cortex-M4F) ────────────────
       # Compile-only: the full stabilizer/lighthouse/PM board stack via the
