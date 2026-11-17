@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `examples/element/stationary`: a fixed leak-sensor element whose button
   reports a leak as a shared fact. Robots running `leak-sensor.choreo.toml` wait at home, ring the
   sensor, and go home when it clears.
+- `examples/element/stationary` builds for the Murata Type 2NR EVK
+  (`murata_2nr_evk.conf`, RC low-frequency clock) and the nRF54L15 DK.
 - L4 simulator: `--seed` gives each run its own reproducible random walk and
   is recorded in a new `seed` telemetry column. `reproduce_fig.sh` builds,
   runs, and plots the architecture paper's CP-versus-AP figure.

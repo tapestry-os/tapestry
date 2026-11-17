@@ -525,6 +525,16 @@ jobs:
             cmake --build "tapestry/examples/element/dotbot/build/hw-${choreo//\//-}"
           done
 
+      # ── nRF54L15 (Murata Type 2NR EVK on the Nordic DK target) ──────────
+      # The stationary leak sensor, with the EVK's RC-clock conf.
+
+      - name: Build element/stationary — nrf54l15dk (Murata 2NR)
+        working-directory: ${{ github.workspace }}
+        run: |
+          west build -b nrf54l15dk/nrf54l15/cpuapp \
+            --build-dir tapestry/examples/element/stationary/build/hw-2nr \
+            tapestry/examples/element/stationary -- -DEXTRA_CONF_FILE=murata_2nr_evk.conf
+
       # ── Crazyflie 2.1 Brushless (STM32F405 / Cortex-M4F) ────────────────
       # Compile-only: the full stabilizer/lighthouse/PM board stack via the
       # three-drone demo, and the L4-L7 runtime element.  The out-of-tree

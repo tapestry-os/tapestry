@@ -67,16 +67,38 @@ west flash
 It runs on USB power or a USB power bank. The console on UART0 logs each
 button press, the fact, and robots coming and going.
 
+### Murata Type 2NR EVK (nRF54L15)
+
+Builds in the normal upstream workspace on the Nordic DK's target. The
+2NR module brings out every pin the DK uses for its LEDs, buttons and
+console UART. `murata_2nr_evk.conf` runs the 32 kHz clock from the on-chip
+RC oscillator, because the module's crystal is optional and may not be
+fitted.
+
+```sh
+west build -b nrf54l15dk/nrf54l15/cpuapp -p always -d build-leak-sensor-2nr \
+    tapestry/examples/element/stationary \
+    -- -DEXTRA_CONF_FILE=murata_2nr_evk.conf \
+       -DCONFIG_LEAK_SENSOR_X=70 -DCONFIG_LEAK_SENSOR_Y=70
+west flash -d build-leak-sensor-2nr -r jlink
+```
+
+The EVB's on-board J-Link programs it. Its USB serial port carries the
+console; check the boot log's pin list against the board. A Nordic
+nRF54L15 DK builds the same way without `EXTRA_CONF_FILE`.
+
+On the EVB the buttons should be SW0 (`sw0`, leak) and SW1 (`sw1`,
+clear). This is assumed from the DK pinout and not yet confirmed against
+the EVB schematic. If the board wires them differently, add a devicetree
+overlay for it.
+
 ### Other boards
 
 Add `boards/<board>.conf` with the BLE settings in
-`boards/apollo330mP_evb.conf`: extended advertising and two advertising
-sets. A board whose controller runs in the application (nRF52/nRF54L)
-also needs the controller buffer sizes from
-`examples/element/cutebot/boards/bbc_microbit_v2.conf`
-(`CONFIG_BT_CTLR_ADV_DATA_LEN_MAX` / `SCAN_DATA_LEN_MAX`). An nRF5340 DK
-needs the network-core controller image too, as `examples/ble-observer`
-builds it. None of these is done yet.
+`boards/nrf54l15dk_nrf54l15_cpuapp.conf`: extended advertising, two
+advertising sets, and the controller buffer sizes. An nRF5340 DK also
+needs the network-core controller image, as `examples/ble-observer` builds
+it.
 
 ## The script
 
