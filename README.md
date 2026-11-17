@@ -84,6 +84,7 @@ loads the same file for simulation, and both produce identical step sequences. S
 |---|---|---|---|
 | Crazyflie 2.1 Brushless quadrotors | Point-to-point radio, lighthouse positioning | Station swap and landing, flown on hardware | [`cf21bl-formation`](examples/cf21bl-formation/README.md) |
 | micro:bit V2 + Cutebot / Cutebot Pro ground robots | BLE | Ring that re-forms when a robot leaves and returns; grid formation | [`element/cutebot`](examples/element/cutebot/README.md) |
+| DotBot v3 ground robots (Inria), alone or with Cutebots | Mari, through a host relay; BLE bridge on an nRF54L15 | Leak ring from wheel odometry; DotBots learn the leak as a shared fact | [`element/dotbot`](examples/element/dotbot/README.md), [`ble-bridge`](examples/ble-bridge/README.md) |
 | Ambiq Apollo330 EVB as a fixed leak sensor, with the ground robots | BLE | A button press publishes a shared fact; robots ring the leak, then return home when it is cleared | [`leak-sensor`](examples/element/stationary/README.md) |
 | Webots simulation | Simulated | The same unmodified L3–L7 stack in a physics simulator: formations, and eight warehouse robots compared against a central coordinator | [`webots-formation`](examples/webots-formation/README.md), [`webots-warehouse`](examples/webots-warehouse/README.md) |
 | nRF5340 DK | BLE (listen only) | Passive observer that records every frame from a swarm on one clock | [`ble-observer`](examples/ble-observer/README.md) |

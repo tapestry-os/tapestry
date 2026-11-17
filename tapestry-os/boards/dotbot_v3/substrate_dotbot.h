@@ -8,12 +8,17 @@
  * Tapestry's 100 ms loop computes or sleeps. substrate_move() turns a
  * normalized twist into per-wheel speed setpoints.
  *
- * Frames. Inria's estimator works in the LH2 site frame, mm, heading 0
- * facing +y and growing with (left - right) wheel travel. Tapestry works in
- * logical units [0, WORLD_SIZE], heading 0 facing +x and growing toward +y:
- *   x_units = (x_mm - DOTBOT_FIELD_X0_MM) / DOTBOT_MM_PER_UNIT   (same for y)
- *   heading = heading_inria + 90 deg
- * so a positive Tapestry turn rate drives the left wheel faster.
+ * Frames. Inria's estimator works in the LH2 site frame, mm: heading 0
+ * faces +y, and it moves by (-sin, cos) of the heading, which grows with
+ * (left - right) wheel travel, i.e. on a right turn seen from above. That
+ * frame is mirrored against Tapestry's, where (as on the Cutebots) heading 0
+ * faces +x and grows counter-clockwise toward +y, a LEFT turn. So y flips:
+ *   x_units = (x_mm - DOTBOT_FIELD_X0_MM) / DOTBOT_MM_PER_UNIT
+ *   y_units = (DOTBOT_FIELD_Y0_MM - y_mm) / DOTBOT_MM_PER_UNIT
+ *   heading = -heading_inria - 90 deg
+ * and a positive Tapestry turn rate drives the right wheel faster. Without
+ * the flip a lone DotBot is self-consistent, but next to Cutebots it turned
+ * right where they turned left (mixed-fleet run, 2026-11-16).
  */
 
 #ifndef TAPESTRY_SUBSTRATE_DOTBOT_H
@@ -27,12 +32,13 @@
 #include "geometry.h"   /* DotBot-libs: DB_TRACK_EFFECTIVE */
 
 /* Field mapping; the defaults suit `dotbot config init --field 2m`. The
- * element's CMake sets DOTBOT_MM_PER_UNIT from DOTBOT_FIELD_MM. */
+ * element's CMake sets DOTBOT_MM_PER_UNIT from DOTBOT_FIELD_MM. Y0 is the
+ * site y of Tapestry's y = 0, the field's far edge since y flips. */
 #ifndef DOTBOT_FIELD_X0_MM
 #define DOTBOT_FIELD_X0_MM   0.0f
 #endif
 #ifndef DOTBOT_FIELD_Y0_MM
-#define DOTBOT_FIELD_Y0_MM   0.0f
+#define DOTBOT_FIELD_Y0_MM   (100.0f * DOTBOT_MM_PER_UNIT)
 #endif
 #ifndef DOTBOT_MM_PER_UNIT
 #define DOTBOT_MM_PER_UNIT   20.0f      /* 2000 mm field = WORLD_SIZE 100 */

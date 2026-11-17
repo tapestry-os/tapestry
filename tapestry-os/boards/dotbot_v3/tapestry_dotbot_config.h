@@ -11,6 +11,10 @@
 
 #define CONFIG_TAPESTRY_TRANSCEIVER_MARI   1     /* transceiver_mari.c */
 #define CONFIG_HWINFO                      1     /* auto-ID nonce from the device id */
-#define CONFIG_TAPESTRY_AUTO_ID_WINDOW_MS  4000  /* Kconfig default */
+/* Every robot in one collective needs the same window: the Cutebots' (their
+ * prj.conf). With a shorter one a DotBot claimed its id and fell silent
+ * while the Cutebots were still negotiating; they took its unheard nonce
+ * for a claimant's and gave its id away (mixed-fleet run, 2026-11-16). */
+#define CONFIG_TAPESTRY_AUTO_ID_WINDOW_MS  8000
 
 #endif /* TAPESTRY_DOTBOT_CONFIG_H */

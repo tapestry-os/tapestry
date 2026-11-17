@@ -526,11 +526,15 @@ jobs:
           done
 
       # ── nRF54L15 (Murata Type 2NR EVK on the Nordic DK target) ──────────
-      # The stationary leak sensor, with the EVK's RC-clock conf.
+      # The BLE bridge that joins Cutebots to the DotBots' relay, and the
+      # stationary leak sensor, both with the EVK's RC-clock conf.
 
-      - name: Build element/stationary — nrf54l15dk (Murata 2NR)
+      - name: Build ble-bridge and element/stationary — nrf54l15dk (Murata 2NR)
         working-directory: ${{ github.workspace }}
         run: |
+          west build -b nrf54l15dk/nrf54l15/cpuapp \
+            --build-dir tapestry/examples/ble-bridge/build/hw-2nr \
+            tapestry/examples/ble-bridge -- -DEXTRA_CONF_FILE=murata_2nr_evk.conf
           west build -b nrf54l15dk/nrf54l15/cpuapp \
             --build-dir tapestry/examples/element/stationary/build/hw-2nr \
             tapestry/examples/element/stationary -- -DEXTRA_CONF_FILE=murata_2nr_evk.conf
