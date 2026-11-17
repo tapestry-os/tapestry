@@ -13,6 +13,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `examples/element/stationary`: a fixed leak-sensor element whose button
   reports a leak as a shared fact. Robots running `leak-sensor.choreo.toml` wait at home, ring the
   sensor, and go home when it clears.
+- `examples/element/dotbot`: Inria's DotBot v3 (SwarmIT sandbox) as a
+  ground element over Mari, with a host relay that lets the robots gossip,
+  dead reckoning from wheel encoders with a per-robot scale, and a relay
+  option that announces a leak as a shared fact.
+- `examples/ble-bridge`: an nRF54L15 (Murata Type 2NR EVK or Nordic DK)
+  that joins BLE robots to the DotBots' host relay; `tapestry_relay.py
+  --ble-bridge` bridges gossip, facts and auto-ID between BLE and Mari.
 - `examples/element/stationary` builds for the Murata Type 2NR EVK
   (`murata_2nr_evk.conf`, RC low-frequency clock) and the nRF54L15 DK.
 - L4 simulator: `--seed` gives each run its own reproducible random walk and

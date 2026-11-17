@@ -8,11 +8,12 @@
 # Units are logical, 100 to the field side: 12.66 mm each on the default
 # dead-reckoning field (1266.25 mm), so 20 units = 25.3 cm. The robot starts
 # at (60, 50) facing +x (the Cutebot placement for a lone id 0: 12.7 cm from
-# the field centre, facing away from it); +y is its starting RIGHT.
+# the field centre, facing away from it); +y is its starting LEFT, as on
+# the Cutebots.
 #
 #   start  (60, 50)
 #   A      (80, 50)   25.3 cm straight ahead
-#   B      (80, 70)   then 25.3 cm to its starting right
+#   B      (80, 70)   then 25.3 cm to its starting left
 #   home   (60, 50)   back to the start (diagonal, 35.8 cm)
 #
 # At each corner it stops for 10 s: mark the floor under its centre (the

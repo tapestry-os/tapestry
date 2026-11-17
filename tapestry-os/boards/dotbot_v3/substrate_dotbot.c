@@ -143,9 +143,9 @@ static void wheel_velocity(float left_mm_s, float right_mm_s)
 void substrate_move(const substrate_twist_t *twist)
 {
     float v = twist->linear.x  * DOTBOT_V_MAX_MM_S;    /* mm/s */
-    float w = twist->angular.z * DOTBOT_W_MAX_RAD_S;   /* rad/s, + = toward +y */
+    float w = twist->angular.z * DOTBOT_W_MAX_RAD_S;   /* rad/s, + = left turn */
     float half = 0.5f * w * (float)DOTBOT_TRACK_MM;
-    wheel_velocity(v + half, v - half);                /* + turn: left faster */
+    wheel_velocity(v - half, v + half);                /* + turn: right faster */
 }
 
 void substrate_set_signal(substrate_signal_t signal)
@@ -201,8 +201,8 @@ void dotbot_substrate_pose(dotbot_pose_t *out)
     db_control_report_t r;
     db_control_report(&s_control, &r);
     out->x          = (r.axle_x_mm - DOTBOT_FIELD_X0_MM) / DOTBOT_MM_PER_UNIT;
-    out->y          = (r.axle_y_mm - DOTBOT_FIELD_Y0_MM) / DOTBOT_MM_PER_UNIT;
-    out->heading    = (r.heading_deg + 90.0f) / DEG;
+    out->y          = (DOTBOT_FIELD_Y0_MM - r.axle_y_mm) / DOTBOT_MM_PER_UNIT;
+    out->heading    = (-r.heading_deg - 90.0f) / DEG;   /* frames: substrate_dotbot.h */
     out->estimator  = r.estimator_status;
     out->tracking   = r.estimator_status == DB_POSE_ESTIMATOR_TRACKING;
     out->battery_mv = s_battery_mv;
@@ -217,8 +217,8 @@ void dotbot_substrate_seed(float x, float y, float heading)
 {
     db_control_seed(&s_control,
                     x * DOTBOT_MM_PER_UNIT + DOTBOT_FIELD_X0_MM,
-                    y * DOTBOT_MM_PER_UNIT + DOTBOT_FIELD_Y0_MM,
-                    heading * DEG - 90.0f);
+                    DOTBOT_FIELD_Y0_MM - y * DOTBOT_MM_PER_UNIT,
+                    -heading * DEG - 90.0f);
 }
 
 bool dotbot_substrate_acquire_heading(uint32_t timeout_ms)

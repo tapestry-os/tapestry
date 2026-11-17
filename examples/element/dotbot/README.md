@@ -67,7 +67,7 @@ circle (id 0 faces +x). Place each robot while it blinks its id. From there,
 Inria's estimator integrates the wheel encoders only.
 
 Each robot's encoders need a scale (`src/odom_calibration.h`, by device id):
-run `-DCHOREO=element/dotbot/bench` (25 cm ahead, 25 cm right, back home,
+run `-DCHOREO=element/dotbot/bench` (25 cm ahead, 25 cm left, back home,
 holding 10 s at each corner), tape-measure where it really stops, and set
 real / estimated travel. The first DotBot measured 1.10, which brought its
 heading error from about 20 degrees to 3-6 degrees.
@@ -85,6 +85,28 @@ $PY tapestry/examples/element/dotbot/tools/tapestry_relay.py --port /dev/ttyACM0
 After 25 s it broadcasts a TARGET fact at (40, 40) as virtual element 30, and
 repeats it every 2 s. The relay also prints the robots' event logs, including
 a position trace every 2 s.
+
+## With Cutebots (mixed fleet)
+
+DotBots and BLE robots run one collective through an nRF54L15 running
+[`examples/ble-bridge`](../../ble-bridge/README.md), on the relay's
+`--ble-bridge` port:
+
+```bash
+$PY tapestry/examples/element/dotbot/tools/tapestry_relay.py \
+    --port /dev/ttyACM0 --ble-bridge /dev/ttyACM1 \
+    --start <DOTBOT_ADDR> --start-on-beacon
+```
+
+All robots must negotiate ids in one auto-ID window. With the Cutebots
+off and the DotBots in the bootloader, start the relay, then switch the
+Cutebots on together: `--start-on-beacon` starts the DotBots when the
+bridge hears the first Cutebot's beacon. Each kind's window is 8 s; a
+shorter DotBot window lets the Cutebots give its id away.
+
+Both kinds must run the same script, and with dead reckoning they share the
+Cutebots' 1.27 m board and placement, so they negotiate one set of ids and
+each one's position means the same spot to the others.
 
 ## What a robot does
 
