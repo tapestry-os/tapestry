@@ -9,9 +9,8 @@
  * start from the same physical sizes and await DotBot hardware tuning.
  *
  * Twist: substrate_move() takes speed/rate normalized to DOTBOT_V_MAX_MM_S
- * and DOTBOT_W_MAX_RAD_S, and Inria's wheel speed loop tracks them closely,
- * so there is no stiction floor (GROUND_MIN_STICTION 0), unlike the
- * Cutebot's open-loop motor percent.
+ * and DOTBOT_W_MAX_RAD_S, and the DotBot wheel speed loop tracks them; below
+ * ~20 mm/s a wheel it stalls, hence the GROUND_MIN_STICTION floor.
  */
 
 #ifndef TAPESTRY_DOTBOT_GROUND_CONFIG_H
@@ -25,7 +24,8 @@
 
 /* ── Tracking ────────────────────────────────────────────────────────────── */
 #define GROUND_TRACK_MAX_FORCE        40.0f
-#define GROUND_TRACK_SLOW_RADIUS      DOTBOT_MM(120)
+/* Slow-down radius: ~1 s of cruise (120 mm was tuned at 72 mm/s). */
+#define GROUND_TRACK_SLOW_RADIUS      DOTBOT_MM((DOTBOT_CRUISE_MM_S > 120.0f) ? DOTBOT_CRUISE_MM_S * 1.05f : 120.0f)
 #define GROUND_TRACK_ARRIVE_EPS       DOTBOT_MM(25)
 #define GROUND_TRACK_MIN_SEP          DOTBOT_MM(320)
 #define GROUND_TRACK_EMERGENCY_K      4.0f
@@ -33,14 +33,25 @@
 #define GROUND_TRACK_STATIONARY_K     8.0f
 #define GROUND_TRACK_REPEL_DEADBAND   5.0f
 #define GROUND_FENCE_MARGIN           DOTBOT_MM(80)
-#define GROUND_TRACK_ROTATE_IN_PLACE_COS_MAX 0.5f
+/* Align within ~25 degrees before driving: at 240 mm/s the old 60 degrees
+ * became a ~13 cm arc past the target. */
+#define GROUND_TRACK_ROTATE_IN_PLACE_COS_MAX 0.9f
 
 /* ── Force -> twist (percent of DOTBOT_V_MAX_MM_S / DOTBOT_W_MAX_RAD_S) ───── */
-#define GROUND_FORCE_TO_SPEED  0.6f
+/* Cruise: the speed at full tracking force (GROUND_TRACK_MAX_FORCE). The
+ * Cutebots cruise near 238 mm/s (cutebot/src/formation.h); 0.6 here gave the
+ * DotBot only 72 mm/s. CMake: DOTBOT_CRUISE_MM_S. */
+#ifndef DOTBOT_CRUISE_MM_S
+#define DOTBOT_CRUISE_MM_S     240.0f
+#endif
+#define GROUND_FORCE_TO_SPEED  (DOTBOT_CRUISE_MM_S * 100.0f / DOTBOT_V_MAX_MM_S / GROUND_TRACK_MAX_FORCE)
 #define GROUND_TURN_GAIN       12.0f
 #define GROUND_TURN_SPACING    DOTBOT_MM(500)
-#define GROUND_MIN_STICTION    0
-#define GROUND_TWIST_MAX_SPEED 50.0f    /* 150 mm/s at the 300 mm/s default */
+/* Turn floor, percent of DOTBOT_W_MAX_RAD_S: 8 = 0.48 rad/s, ~20 mm/s a
+ * wheel, as DB_STEERING_SPIN_MIN_MM_S. Slower turns in place stall one
+ * wheel and pivot on the other (the curl after an overshoot). */
+#define GROUND_MIN_STICTION    8
+#define GROUND_TWIST_MAX_SPEED (DOTBOT_CRUISE_MM_S * 100.0f / DOTBOT_V_MAX_MM_S)
 #define GROUND_TWIST_MAX_TURN  30.0f    /* 1.8 rad/s */
 #define GROUND_TWIST_SCALE     100.0f
 

@@ -67,6 +67,7 @@
 /* Heading acquisition: per attempt, and how long tracking may be lost
  * before the robot stops and re-acquires. */
 #define ACQUIRE_TIMEOUT_MS   20000u
+#define ACQUIRE_ATTEMPTS     3
 #define TRACKING_GRACE_MS     1000u
 
 static ground_element_t g;
@@ -87,7 +88,7 @@ void IPC_IRQHandler(void)
 
 void SPIM4_IRQHandler(void)
 {
-    swarmit_localization_handle_isr();
+    dotbot_substrate_lh2_isr();
 }
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
@@ -107,17 +108,38 @@ static __attribute__((unused)) void start_pose(element_id_t id, int n_total, gro
     pose->heading = a;
 }
 
+/* The LH2 pipeline's counters and the estimator, on one log line. */
+static __attribute__((unused)) void log_lh2(const char *when)
+{
+    dotbot_lh2_stats_t st;
+    dotbot_pose_t p;
+    dotbot_substrate_lh2_stats(&st);
+    dotbot_substrate_pose(&p);
+    GROUND_EVT(INF, "lh2 %s: isr=%u ka=%u fixes=%u last=(%u,%u) %ums ago est=%u",
+               when, (unsigned)st.isr, (unsigned)st.keepalive, (unsigned)st.fixes,
+               (unsigned)st.fix_x, (unsigned)st.fix_y, (unsigned)st.fix_age_ms,
+               (unsigned)p.estimator);
+}
+
 static __attribute__((unused)) void acquire_heading_or_wait(void)
 {
-    while (!dotbot_substrate_acquire_heading(ACQUIRE_TIMEOUT_MS)) {
+    for (int attempt = 1; !dotbot_substrate_acquire_heading(ACQUIRE_TIMEOUT_MS); attempt++) {
         /* No fixes: LH2 uncalibrated, no base station in view, or lifted. */
-        dotbot_pose_t p;
-        dotbot_substrate_pose(&p);
-        GROUND_EVT(WRN, "heading not acquired (estimator %u) — retrying",
-                   (unsigned)p.estimator);
         substrate_set_signal(SUBSTRATE_SIGNAL_FAILED);
+        log_lh2("not acquired");
+        if (attempt >= ACQUIRE_ATTEMPTS) {
+            /* Driving on would only wander: stand still, red, until
+             * restarted. */
+            GROUND_EVT(ERR, "heading not acquired after %d attempts — stopped",
+                       attempt);
+            for (;;) {
+                k_msleep(10000);
+                log_lh2("stopped");
+            }
+        }
         k_msleep(3000);
     }
+    log_lh2("acquired");
 }
 
 /* ── main ────────────────────────────────────────────────────────────────── */
@@ -128,10 +150,14 @@ int main(void)
     substrate_init();
     substrate_set_signal(SUBSTRATE_SIGNAL_IDLE);
 
+    /* Odometry scale for dead reckoning only: on LH2, the pose estimator is
+     * tuned for raw counts and the fixes correct the position. */
+#ifdef DOTBOT_DEAD_RECKONING
     const dotbot_odom_cal_t *cal = dotbot_odom_cal_lookup(swarmit_read_device_id());
     if (cal != NULL) {
         dotbot_substrate_set_odom_scale(cal->odom_scale);
     }
+#endif
 
     dotbot_pose_t p;
 #ifndef DOTBOT_DEAD_RECKONING
@@ -145,6 +171,9 @@ int main(void)
         GROUND_EVT(ERR, "transport init failed — no peer awareness");
     }
     ground_element_negotiate(&g);   /* ends with the id blink: place the robot now */
+#ifndef DOTBOT_DEAD_RECKONING
+    log_lh2("after auto-ID");
+#endif
 
 #ifdef DOTBOT_DEAD_RECKONING
     /* Placed by hand at the start pose for its id; encoders from here. */
@@ -170,6 +199,9 @@ int main(void)
     while (!ground_element_barrier_step(&g)) {
         k_msleep(WM_CYCLE_MS);
     }
+#ifndef DOTBOT_DEAD_RECKONING
+    log_lh2("start");
+#endif
 
     uint32_t untracked_ms = 0;
     for (;;) {
@@ -232,6 +264,9 @@ int main(void)
                        (double)(moving ? g.dir->target.x : 0.0f),
                        (double)(moving ? g.dir->target.y : 0.0f),
                        moving ? "" : "-", (double)cmd.speed, (double)cmd.rate);
+#ifndef DOTBOT_DEAD_RECKONING
+            log_lh2("run");
+#endif
         }
 #endif
 
