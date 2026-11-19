@@ -65,3 +65,25 @@ re-advertisements (~10 a second) don't flood the port.
 - Four DotBots (`CONFIG_BT_EXT_ADV_MAX_ADV_SET` minus the fact set).
 - A frame crosses once, from the medium it was heard on. The bridge hears
   its own sets too; the relay drops those echoes by content.
+
+## Known problem: the bridge hears too little
+
+Open, not pursued: the bridge was a stopgap until Mari carries
+Tapestry peer-to-peer.
+
+- The bridge reports about 4 Tapestry frames a second (`heard=` ~20 per
+  5 s stats line) from three Cutebots that each advertise every 100-150 ms.
+  With four DotBot slots busy, it was under 1 a second.
+- A DotBot ages a peer out after 3 s (`WM_STALE_THRESHOLD_MS`). Its log
+  shows `fresh peers 3 -> 2` every few seconds, once down to 0 for ~6 s,
+  and up to 40 s at 1 of 3. The ring re-divides on each change, so the
+  DotBot keeps leaving and returning to its slot.
+- Ruled out: auxiliary-scan contexts. `BT_CTLR_SCAN_AUX_SET` 1 -> 8 (the
+  fix that made [the observer](../ble-observer/README.md) hear four robots)
+  left the rate unchanged; it is kept as the right setting.
+- Next step, if needed: with the relay stopped, read the bridge's port
+  directly (`R,<kind>,<rssi>,<hex>` lines) with only Cutebots on. Per-robot
+  rate and RSSI say whether one robot is weak (range, antenna) or all are
+  uniformly sparse (the bridge's scanning while it advertises). A cheap
+  mitigation on the DotBot side is a longer freshness window for peers
+  heard through the bridge.
