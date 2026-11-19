@@ -26,6 +26,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   is recorded in a new `seed` telemetry column. `reproduce_fig.sh` builds,
   runs, and plots the architecture paper's CP-versus-AP figure.
 - Architecture paper v1.2 in `docs/`, replacing v1.1.
+- `examples/element/dotbot`: `DOTBOT_FIELD_X_MM` / `DOTBOT_FIELD_Y_MM` place
+  the field in the LH2 site frame, and `DOTBOT_CRUISE_MM_S` sets the cruise
+  speed. With LH2, the event log carries the LH2 counters (`lh2 ...: isr=
+  ka= fixes=`).
 
 ### Changed
 - README rewritten around physical collectives, with a Choreo quickstart that
@@ -34,8 +38,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `examples/formation/` (ring, form-grid) and `examples/leak/` (leak, spill,
   leak-sensor), and the firmware that runs them in `examples/element/`
   (`cutebot/`, was `cutebot-formation/`; `stationary/`, was `leak-sensor/`).
+- DotBot: the heading comes from one full turn in place at 200 mm/s a wheel
+  (was 60 mm/s until the estimator tracked); after three failed attempts the
+  robot stops and shows red.
+- DotBot: cruise 240 mm/s (was about 72). The robot aligns within about 25
+  degrees before driving, turns in place no slower than 20 mm/s a wheel, and
+  slows over about a second of cruise, so it no longer overshoots and curls.
+- DotBot: the per-robot odometry scale applies to dead reckoning only.
 
 ### Fixed
+- DotBot: LH2 fixes stopped for good seconds after start. Two or more status
+  LED channels flood the LH2 sensor's interrupt, and white or red+green light
+  blinds its photodiode; the LED now lights one dim channel at a time.
+  SwarmIT's LH2 processing runs every 10 ms tick, not only when a fix is due.
 - Auto-ID: a peer that finished negotiating during this element's window was
   counted twice, once by its nonce and once by its claimed id, so a late
   booter took an id one too high and over-counted the collective (seen on

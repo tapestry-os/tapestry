@@ -110,10 +110,11 @@ each one's position means the same spot to the others.
 
 ## What a robot does
 
-1. With LH2: turns in place until Inria's estimator tracks: the photodiode
-   sits ahead of the axle, so turning moves it through LH2 fixes and fixes
-   the heading. Red LED and a `heading not acquired` log while it cannot (no
-   calibration, no base station in view). With dead reckoning: nothing.
+1. With LH2: spins in place (at least one full turn) until the
+   estimator tracks, as the DotBot firmware's own `NO_HEADING` turn does. Red LED and a `lh2 not
+   acquired` log while it cannot (no calibration, no base station in
+   view); after three tries it stops and stays red. With dead reckoning:
+   nothing.
 2. Auto-ID, the ID blink, then the start barrier: waits until every robot is
    heard.
 3. Runs the script, starting from its real LH2 position (or, with dead

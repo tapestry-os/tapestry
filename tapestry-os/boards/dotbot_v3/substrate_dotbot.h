@@ -62,9 +62,15 @@
 #define DOTBOT_ODOM_SCALE    1.0f
 #endif
 
-/* Heading acquisition: spin in place at this wheel speed. */
-#ifndef DOTBOT_SPIN_MM_S
-#define DOTBOT_SPIN_MM_S     60
+/* Heading acquisition: spin in place, as the steering's NO_HEADING turn does
+ * (steering.h): wheels at +/- this speed, at least one full turn
+ * (2 pi x 41 mm / 200 mm/s = 1.29 s), which leaves the heading within about a
+ * degree rather than the ~4 at the moment it first locks. */
+#ifndef DOTBOT_ACQUIRE_SPIN_MM_S
+#define DOTBOT_ACQUIRE_SPIN_MM_S 200
+#endif
+#ifndef DOTBOT_ACQUIRE_TURN_MS
+#define DOTBOT_ACQUIRE_TURN_MS   1300u
 #endif
 
 typedef struct {
@@ -78,11 +84,28 @@ typedef struct {
 /* Latest pose, as Tapestry sees it. */
 void dotbot_substrate_pose(dotbot_pose_t *out);
 
+/* LH2 pipeline counters, for finding where fixes stop: SPIM4 interrupts
+ * handed to SwarmIT, keep-alive calls (which run the solve), and new fixes
+ * (solve sequence advanced), with the last fix and its age. */
+typedef struct {
+    uint32_t isr;
+    uint32_t keepalive;
+    uint32_t fixes;
+    uint32_t fix_x, fix_y;   /* site frame, mm */
+    uint32_t fix_age_ms;     /* since the last new fix; UINT32_MAX before one */
+} dotbot_lh2_stats_t;
+void dotbot_substrate_lh2_stats(dotbot_lh2_stats_t *out);
+/* Call from SPIM4_IRQHandler (counts, then swarmit_localization_handle_isr()). */
+void dotbot_substrate_lh2_isr(void);
+
 /*
- * Turn in place until the estimator tracks (heading acquired: the
- * photodiode sits ahead of the axle, so the turn moves it through LH2
- * fixes), or until timeout_ms. Blocks (the background keeps running).
- * Returns true once tracking.
+ * Spin in place until the estimator tracks (heading acquired) and at least
+ * one full turn is done, or until timeout_ms. The LH2 photodiode sits
+ * DB_LH2_LEVER_ARM (51.5 mm) ahead of the axle, so a spin sweeps it round a
+ * circle the estimator's seed chain can solve for heading (pose_estimator.c
+ * _chain_add). The status LED must stay dim and single-channel meanwhile
+ * (substrate_set_signal()). The robot ends where it started.
+ * Blocks (the background keeps running). Returns true once tracking.
  */
 bool dotbot_substrate_acquire_heading(uint32_t timeout_ms);
 

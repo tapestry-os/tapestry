@@ -16,6 +16,10 @@
 #   DOTBOT_SOLO  run alone when no peer answers auto-ID (one-robot bring-up)
 #   DOTBOT_DEAD_RECKONING  no LH2: place by hand, wheel encoders only
 #   DOTBOT_FIELD_MM        field side in mm (2000; 1266.25 with dead reckoning)
+#   DOTBOT_FIELD_X_MM / DOTBOT_FIELD_Y_MM
+#                          the field's top-left corner in the LH2 site frame
+#                          (1500, 1500: where `dotbot config init` puts it)
+#   DOTBOT_CRUISE_MM_S     cruise speed, mm/s (240, the Cutebots' pace)
 #   DOTBOT_ODOM_SCALE      wheel-count scale for this robot (1.0; calibrate with
 #                          examples/element/dotbot/bench.choreo.toml)
 #   DOTBOT_VIRTUAL_LEAK    pretend leak sensor (a disc in the field); otherwise
@@ -41,6 +45,9 @@ else()
     set(_field_default 2000)
 endif()
 set(DOTBOT_FIELD_MM ${_field_default} CACHE STRING "Field side, mm (= 100 logical units)")
+set(DOTBOT_FIELD_X_MM 1500 CACHE STRING "Field's top-left corner x in the LH2 site frame, mm (site.toml areas.field)")
+set(DOTBOT_FIELD_Y_MM 1500 CACHE STRING "Field's top-left corner y in the LH2 site frame, mm (site.toml areas.field)")
+set(DOTBOT_CRUISE_MM_S 240 CACHE STRING "Cruise speed at full tracking force, mm/s")
 set(DOTBOT_ODOM_SCALE 1.0 CACHE STRING "Wheel-count scale for this robot (bench.choreo.toml: real / estimated travel)")
 
 # ── hello: bring-up image ────────────────────────────────────────────────────
@@ -117,7 +124,11 @@ target_compile_definitions(dotbot PRIVATE
     CHOREO_MEMBERSHIP_HOLD_MS=3000u
     CHOREO_REMOTE_ADOPT_HOLD_MS=3000u
     DOTBOT_MM_PER_UNIT=\(\(float\)${DOTBOT_FIELD_MM}/100.0f\)
+    # Site y grows down, Tapestry's up: y = 0 is the field's bottom edge.
+    DOTBOT_FIELD_X0_MM=\(\(float\)${DOTBOT_FIELD_X_MM}\)
+    DOTBOT_FIELD_Y0_MM=\(\(float\)${DOTBOT_FIELD_Y_MM}+\(float\)${DOTBOT_FIELD_MM}\)
     DOTBOT_ODOM_SCALE=\(\(float\)${DOTBOT_ODOM_SCALE}\)
+    DOTBOT_CRUISE_MM_S=\(\(float\)${DOTBOT_CRUISE_MM_S}\)
     $<$<BOOL:${DOTBOT_DEAD_RECKONING}>:DOTBOT_DEAD_RECKONING>
     $<$<BOOL:${DOTBOT_VIRTUAL_LEAK}>:DOTBOT_VIRTUAL_LEAK>
     $<$<BOOL:${DOTBOT_SOLO}>:GROUND_ALLOW_SOLO GROUND_QUORUM_MIN=0 GROUND_QUORUM_TARGET=0>)

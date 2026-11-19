@@ -66,14 +66,41 @@ static int32_t scale_counts(int32_t counts, float *frac)
     return whole;
 }
 
+static volatile uint32_t s_lh2_isr;
+static uint32_t s_lh2_keepalive, s_lh2_fixes, s_lh2_last_seq;
+static uint32_t s_lh2_fix_x, s_lh2_fix_y, s_lh2_fix_ms;
+static bool     s_lh2_have_fix;
+
+void dotbot_substrate_lh2_isr(void)
+{
+    s_lh2_isr++;
+    swarmit_localization_handle_isr();
+}
+
+void dotbot_substrate_lh2_stats(dotbot_lh2_stats_t *out)
+{
+    out->isr        = s_lh2_isr;
+    out->keepalive  = s_lh2_keepalive;
+    out->fixes      = s_lh2_fixes;
+    out->fix_x      = s_lh2_fix_x;
+    out->fix_y      = s_lh2_fix_y;
+    out->fix_age_ms = s_lh2_have_fix ? k_uptime_get_32() - s_lh2_fix_ms : UINT32_MAX;
+}
+
 static void read_position(db_control_input_t *in)
 {
-    swarmit_keep_alive();       /* runs the LH2 solve, feeds the watchdog */
-
     swarmit_position_t solve = { 0 };
     in->fix_sequence = swarmit_localization_get_fix(&solve);
     in->fix_x        = solve.x;
     in->fix_y        = solve.y;
+    if (in->fix_sequence != s_lh2_last_seq) {
+        s_lh2_last_seq = in->fix_sequence;
+        s_lh2_fixes++;
+        s_lh2_fix_x    = solve.x;
+        s_lh2_fix_y    = solve.y;
+        s_lh2_fix_ms   = k_uptime_get_32();
+        s_lh2_have_fix = true;
+    }
 
     db_lh2_floor_line_t lines[DB_CONTROL_LINES_MAX];
     uint8_t n = swarmit_localization_get_lines(lines, DB_CONTROL_LINES_MAX);
@@ -90,6 +117,11 @@ static void advertise(void)
 
 static void control_tick(uint32_t elapsed)
 {
+    /* Every 10 ms tick, not only when a fix is due (every 100 ms): it runs
+     * SwarmIT's LH2 processing, which drains a 10-capture ring buffer. */
+    swarmit_keep_alive();       /* runs the LH2 solve, feeds the watchdog */
+    s_lh2_keepalive++;
+
     db_control_input_t in = {
         .fix_sequence  = s_control.fix_sequence,
         .elapsed_ticks = elapsed,
@@ -148,13 +180,17 @@ void substrate_move(const substrate_twist_t *twist)
     wheel_velocity(v - half, v + half);                /* + turn: right faster */
 }
 
+/* One LED channel at a time, and dim: two or more channels flood SPIM4 with
+ * LH2 interrupts (electrical), and white or red+green light reaching the LH2
+ * photodiode stops fixes for good (optical; taping the LED cured it).
+ * Single channels up to 40 leave LH2 untouched. */
 void substrate_set_signal(substrate_signal_t signal)
 {
     switch (signal) {
-    case SUBSTRATE_SIGNAL_IDLE:     db_rgbled_pwm_set_color(16, 16, 16);  break;
-    case SUBSTRATE_SIGNAL_ACTIVE:   db_rgbled_pwm_set_color(0, 64, 0);    break;
-    case SUBSTRATE_SIGNAL_DEGRADED: db_rgbled_pwm_set_color(64, 40, 0);   break;
-    case SUBSTRATE_SIGNAL_FAILED:   db_rgbled_pwm_set_color(64, 0, 0);    break;
+    case SUBSTRATE_SIGNAL_IDLE:     db_rgbled_pwm_set_color(0, 0, 16);    break;
+    case SUBSTRATE_SIGNAL_ACTIVE:   db_rgbled_pwm_set_color(0, 40, 0);    break;
+    case SUBSTRATE_SIGNAL_DEGRADED: db_rgbled_pwm_set_color(0, 0, 40);    break;
+    case SUBSTRATE_SIGNAL_FAILED:   db_rgbled_pwm_set_color(40, 0, 0);    break;
     case SUBSTRATE_SIGNAL_NONE:
     default:                        db_rgbled_pwm_set_color(0, 0, 0);     break;
     }
@@ -171,7 +207,7 @@ void substrate_identify(uint8_t ordinal)
 {
     for (int rep = 0; rep < IDENTIFY_REPEATS; rep++) {
         for (int flash = 0; flash <= ordinal; flash++) {
-            db_rgbled_pwm_set_color(80, 80, 80);
+            db_rgbled_pwm_set_color(0, 40, 0);   /* one channel: see above */
             k_msleep(IDENTIFY_FLASH_MS);
             db_rgbled_pwm_set_color(0, 0, 0);
             k_msleep(IDENTIFY_GAP_MS);
@@ -226,17 +262,19 @@ bool dotbot_substrate_acquire_heading(uint32_t timeout_ms)
     dotbot_pose_t p;
     uint32_t start = k_uptime_get_32();
     for (;;) {
+        uint32_t elapsed = k_uptime_get_32() - start;
         dotbot_substrate_pose(&p);
-        if (p.tracking) {
+        if (p.tracking && elapsed >= DOTBOT_ACQUIRE_TURN_MS) {
             wheel_velocity(0.0f, 0.0f);
             return true;
         }
-        if (k_uptime_get_32() - start >= timeout_ms) {
+        if (elapsed >= timeout_ms) {
             wheel_velocity(0.0f, 0.0f);
-            return false;
+            return p.tracking;
         }
-        /* Re-sent every 100 ms, well inside the 520 ms deadman. */
-        wheel_velocity((float)DOTBOT_SPIN_MM_S, -(float)DOTBOT_SPIN_MM_S);
+        /* Left turn in place. Re-sent every 100 ms, well inside the 520 ms
+         * deadman. */
+        wheel_velocity(-(float)DOTBOT_ACQUIRE_SPIN_MM_S, (float)DOTBOT_ACQUIRE_SPIN_MM_S);
         k_msleep(100);
     }
 }
