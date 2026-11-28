@@ -2389,6 +2389,144 @@ ZTEST(choreo_script, test_motion_spin_with_no_duration_bound_is_rejected)
                   "spin with a real duration bound must be accepted");
 }
 
+/* ── Shape: tiles, motion: patrol (bse.h) ───────────────────────────────── */
+
+/* One tick of a FORM goal for `self` of n co-located elements at (x, y). */
+static const tapestry_bse_directive_t *tick_form_as(const choreo_goal_t *g,
+                                                    int self, int n,
+                                                    float x, float y)
+{
+    choreo_init((element_id_t)self);
+    zassert_equal(choreo_submit_goal(g), 0, "submit failed");
+    wm_reset();
+    for (int i = 0; i < n; i++) {
+        if (i == self) {
+            wm_set_self(i, (element_id_t)i, x, y);
+        } else {
+            wm_set_peer(i, x, y, false);
+        }
+    }
+    scr_state_t scr;
+    scr_init(&scr, (element_id_t)self, 0, 0, SCR_CAP_NONE);
+    scr_tick(&scr, &wm);
+    choreo_tick(&wm, &scr);
+    return choreo_get_directive();
+}
+
+ZTEST(choreo_script, test_form_tiles_five_halve_in_equal_areas)
+{
+    /* 80 x 100 about (40, 50), as test_bse.py: cut across y 2 : 3, then
+     * each part again. Every expected centre is taken exactly once. */
+    const choreo_goal_t g = {
+        .type = CHOREO_GOAL_FORM, .target = { 40.0f, 50.0f },
+        .shape = TAPESTRY_BSE_SHAPE_TILES, .extent_x = 80.0f, .extent_y = 100.0f,
+    };
+    const float ex[5] = { 20.0f, 60.0f, 40.0f / 3.0f, 160.0f / 3.0f, 160.0f / 3.0f };
+    const float ey[5] = { 20.0f, 20.0f, 70.0f, 55.0f, 85.0f };
+    bool taken[5] = { false };
+
+    for (int self = 0; self < 5; self++) {
+        const tapestry_bse_directive_t *d = tick_form_as(&g, self, 5, 40.0f, 50.0f);
+        zassert_equal(d->type, TAPESTRY_BSE_DIRECTIVE_MOVE_TO_POINT, "must move");
+        int hit = -1;
+        for (int k = 0; k < 5; k++) {
+            if (fabsf(d->target.x - ex[k]) < EPS && fabsf(d->target.y - ey[k]) < EPS) {
+                hit = k;
+            }
+        }
+        zassert_true(hit >= 0, "element %d: (%.3f, %.3f) is no tile centre",
+                     self, (double)d->target.x, (double)d->target.y);
+        zassert_false(taken[hit], "tile %d taken twice", hit);
+        taken[hit] = true;
+    }
+}
+
+ZTEST(choreo_script, test_motion_patrol_loops_the_inset_corners)
+{
+    choreo_goal_t g = {
+        .type = CHOREO_GOAL_FORM, .target = { 40.0f, 50.0f },
+        .shape = TAPESTRY_BSE_SHAPE_TILES, .extent_x = 80.0f, .extent_y = 100.0f,
+        .motion = TAPESTRY_BSE_MOTION_PATROL, .patrol = TAPESTRY_BSE_PATROL_CCW,
+        .patrol_inset = 10.0f, .achieve_eps = 1.0f,
+    };
+    scr_state_t scr;
+    scr_init(&scr, 0, 0, 0, SCR_CAP_NONE);
+    choreo_init(0);
+    zassert_equal(choreo_submit_goal(&g), 0, "submit failed");
+
+    /* Solo: the tile is the whole rectangle, corners inset to (10, 10),
+     * (70, 10), (70, 90), (10, 90). Nearest first, then CCW on arrival. */
+    const float at[3][2]   = { { 65.0f, 85.0f }, { 70.5f, 90.0f }, { 10.0f, 89.5f } };
+    const float want[3][2] = { { 70.0f, 90.0f }, { 10.0f, 90.0f }, { 10.0f, 10.0f } };
+    for (int i = 0; i < 3; i++) {
+        wm_reset();
+        wm_set_self(0, 0, at[i][0], at[i][1]);
+        scr_tick(&scr, &wm);
+        choreo_tick(&wm, &scr);
+        const tapestry_bse_directive_t *d = choreo_get_directive();
+        zassert_within(d->target.x, want[i][0], EPS, "patrol step %d x", i);
+        zassert_within(d->target.y, want[i][1], EPS, "patrol step %d y", i);
+    }
+
+    /* CW turns the other way from the same corner. */
+    g.patrol = TAPESTRY_BSE_PATROL_CW;
+    choreo_init(0);
+    zassert_equal(choreo_submit_goal(&g), 0, "submit failed");
+    for (int i = 0; i < 2; i++) {
+        wm_reset();
+        wm_set_self(0, 0, i == 0 ? 65.0f : 70.0f, i == 0 ? 85.0f : 90.0f);
+        scr_tick(&scr, &wm);
+        choreo_tick(&wm, &scr);
+    }
+    zassert_within(choreo_get_directive()->target.x, 70.0f, EPS, "cw x");
+    zassert_within(choreo_get_directive()->target.y, 10.0f, EPS, "cw y");
+}
+
+ZTEST(choreo_script, test_motion_patrol_random_stays_in_the_tile)
+{
+    const choreo_goal_t g = {
+        .type = CHOREO_GOAL_FORM, .target = { 40.0f, 50.0f },
+        .shape = TAPESTRY_BSE_SHAPE_TILES, .extent_x = 80.0f, .extent_y = 100.0f,
+        .motion = TAPESTRY_BSE_MOTION_PATROL, .patrol = TAPESTRY_BSE_PATROL_RANDOM,
+        .patrol_inset = 10.0f, .achieve_eps = 1.0f,
+    };
+    scr_state_t scr;
+    scr_init(&scr, 3, 0, 0, SCR_CAP_NONE);
+    choreo_init(3);
+    zassert_equal(choreo_submit_goal(&g), 0, "submit failed");
+
+    float x = 40.0f, y = 50.0f, last_x = -1.0f;
+    for (int i = 0; i < 40; i++) {
+        wm_reset();
+        wm_set_self(0, 3, x, y);
+        scr_tick(&scr, &wm);
+        choreo_tick(&wm, &scr);
+        const tapestry_bse_directive_t *d = choreo_get_directive();
+        zassert_true(d->target.x >= 10.0f && d->target.x <= 70.0f &&
+                     d->target.y >= 10.0f && d->target.y <= 90.0f,
+                     "point %d (%.2f, %.2f) outside the inset tile", i,
+                     (double)d->target.x, (double)d->target.y);
+        zassert_true(d->target.x != last_x, "arrival draws a new point");
+        last_x = d->target.x;
+        x = d->target.x;     /* arrive: the next tick draws again */
+        y = d->target.y;
+        zassert_false(bse_goal_achieved(), "a patrol is never achieved");
+    }
+}
+
+ZTEST(choreo_script, test_motion_patrol_requires_a_duration_bound)
+{
+    choreo_init(0);
+    static const choreo_step_t bad[] = {
+        { .goal = { .type = CHOREO_GOAL_FORM, .shape = TAPESTRY_BSE_SHAPE_TILES,
+                   .extent_x = 80.0f, .extent_y = 100.0f,
+                   .motion = TAPESTRY_BSE_MOTION_PATROL },
+          .advance_on_achieved = true, .max_duration_ms = 0 },
+    };
+    zassert_equal(choreo_submit_script(bad, 1), -1,
+                  "patrol with no duration bound must be rejected");
+}
+
 /* ── Events + transitions (Choreo SDK Design doc §8, single track) ──────── */
 
 ZTEST(choreo_script, test_explicit_achieved_transition_skips_a_step)

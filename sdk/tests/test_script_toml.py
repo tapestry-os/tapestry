@@ -1403,3 +1403,79 @@ def test_rotation_converts_to_the_sdk_goal(tmp_path):
         'duration = "10s", target = [0, 0, 0], radius = 3, rotation = "30deg"',
         tmp_path, goal="form"))
     assert to_choreo_steps(s)[0].goal.rotation_rad == pytest.approx(math.pi / 6)
+
+
+# ── Tiles + patrol (bse.h's TAPESTRY_BSE_SHAPE_TILES / MOTION_PATROL) ─────────
+
+TILES = 'duration = "60s", target = [40, 50, 0], shape = "tiles", size = [80, 100]'
+
+
+def test_tiles_take_a_size_instead_of_a_radius(tmp_path):
+    s = parse_file(one_step(TILES, tmp_path, goal="form"))
+    assert s.steps[0].extent == (80.0, 100.0)
+    assert s.steps[0].radius is None
+    goal = to_choreo_steps(s)[0].goal
+    assert goal.shape == GoalShape.TILES
+    assert (goal.extent_x, goal.extent_y) == (80.0, 100.0)
+
+
+def test_tiles_without_a_size_are_rejected(tmp_path):
+    with pytest.raises(ScriptError, match="size"):
+        parse_file(one_step('duration = "5s", target = [0, 0, 0], '
+                            'shape = "tiles"', tmp_path, goal="form"))
+
+
+def test_tiles_reject_a_radius(tmp_path):
+    with pytest.raises(ScriptError, match="not a radius"):
+        parse_file(one_step(TILES + ', radius = 3', tmp_path, goal="form"))
+
+
+def test_size_needs_tiles(tmp_path):
+    with pytest.raises(ScriptError, match="only applies"):
+        parse_file(one_step('duration = "5s", target = [0, 0, 0], '
+                            'radius = 3, size = [1, 1]', tmp_path, goal="form"))
+
+
+@pytest.mark.parametrize("pattern,value", [("ccw", 0), ("cw", 1), ("random", 2)])
+def test_patrol_sets_motion_pattern_and_inset(pattern, value, tmp_path):
+    s = parse_file(one_step(TILES + f', patrol = "{pattern}", inset = 7.5',
+                            tmp_path, goal="form"))
+    assert s.steps[0].motion == "patrol"
+    goal = to_choreo_steps(s)[0].goal
+    assert goal.motion == BSEMotion.PATROL
+    assert int(goal.patrol) == value
+    assert goal.patrol_inset == pytest.approx(7.5)
+
+
+def test_patrol_needs_tiles(tmp_path):
+    with pytest.raises(ScriptError, match="only applies"):
+        parse_file(one_step('duration = "5s", target = [0, 0, 0], radius = 3, '
+                            'patrol = "ccw"', tmp_path, goal="form"))
+
+
+def test_patrol_and_spin_conflict(tmp_path):
+    with pytest.raises(ScriptError, match="choose one"):
+        parse_file(one_step(TILES + ', patrol = "ccw", spin = "0.1rad/s"',
+                            tmp_path, goal="form"))
+
+
+def test_an_unknown_patrol_is_rejected(tmp_path):
+    with pytest.raises(ScriptError, match="unknown patrol"):
+        parse_file(one_step(TILES + ', patrol = "zigzag"', tmp_path, goal="form"))
+
+
+def test_a_patrol_is_never_achieved(tmp_path):
+    with pytest.raises(ScriptError, match="never achieved"):
+        parse_file(one_step(TILES + ', patrol = "ccw", until = "achieved"',
+                            tmp_path, goal="form"))
+
+
+def test_inset_needs_patrol(tmp_path):
+    with pytest.raises(ScriptError, match="only applies with 'patrol'"):
+        parse_file(one_step(TILES + ', inset = 5', tmp_path, goal="form"))
+
+
+def test_patrol_warns_when_locomotion_not_declared(tmp_path):
+    s = parse_file(one_step(TILES + ', patrol = "ccw", requires = ["abs_position"]',
+                            tmp_path, goal="form"))
+    assert any("locomotion" in w for w in s.warnings)

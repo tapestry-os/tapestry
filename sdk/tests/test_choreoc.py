@@ -544,3 +544,15 @@ def test_rotation_is_emitted_only_when_set():
                                          target=(0.0, 0.0, 0.0), radius=3.0,
                                          rotation_rad=0.5))
     assert ".rotation_rad = 0.5f" in c
+
+
+def test_tiles_and_patrol_are_emitted():
+    c = choreoc.emit_step(NormalizedStep(
+        goal="form", max_duration_ms=60000, target=(40.0, 50.0, 0.0),
+        shape="tiles", extent=(80.0, 100.0), motion="patrol", patrol="cw",
+        patrol_inset=7.5))
+    assert ".shape = TAPESTRY_BSE_SHAPE_TILES" in c
+    assert ".extent_x = 80.0f" in c and ".extent_y = 100.0f" in c
+    assert ".motion = TAPESTRY_BSE_MOTION_PATROL" in c
+    assert ".patrol = TAPESTRY_BSE_PATROL_CW" in c
+    assert ".patrol_inset = 7.5f" in c

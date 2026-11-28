@@ -67,7 +67,13 @@ Goal-specific parameters:
     exchange:  shift = N          ring rotation (default 1)
     form:      target = [x, y, z], radius (both REQUIRED — radius 0 would
                send every element to the same vertex),
-               shape = "circle"|"line"|"grid"
+               shape = "circle"|"line"|"grid"|"tiles"
+               tiles: size = [width, height] instead of radius — the
+               rectangle split into one tile per element (bse.h)
+               patrol = "ccw"|"cw"|"random" (tiles only): keep moving in
+               the tile instead of holding its centre; inset = distance
+               kept from the tile's edges (default a fifth of its shorter
+               side); needs a duration, never achieved
     move/converge:  target = [x, y, z]
     disperse:  radius (REQUIRED — minimum spacing)
 
@@ -160,7 +166,7 @@ from .choreo import (ChoreoStep, ChoreoTrack, ChoreoTrackFilter, Goal,
                      GoalType, GoalShape, ChoreoCapabilities, ChoreoEvent,
                      ChoreoTransition, SubstrateSignal, CHOREO_MAX_TRANSITIONS,
                      CHOREO_MAX_TRACKS, ChoreoDeparturePolicy)
-from .bse import BSEFrame, BSEAnchorSelector, BSEMotion
+from .bse import BSEFrame, BSEAnchorSelector, BSEMotion, BSEPatrol
 
 
 GOAL_TYPES = {
@@ -186,7 +192,11 @@ SHAPES = {
     "circle": GoalShape.CIRCLE,
     "line":   GoalShape.LINE,
     "grid":   GoalShape.GRID,
+    "tiles":  GoalShape.TILES,
 }
+
+# FORM motion == PATROL patterns (bse.h's tapestry_bse_patrol_t).
+PATROLS = {"ccw": 0, "cw": 1, "random": 2}
 
 # Choreo SDK Design doc §5 frame ladder — form/converge only (stage 1).
 # "absolute" (default) is a literal target=[x,y,z] — space is 3D throughout.
@@ -232,7 +242,8 @@ _KNOWN_PARAMS = {
                  "scope", "shift", "path", "on"} | _EFFECT_PARAMS | _DEPARTURE_PARAMS,
     "form":     {"duration", "timeout", "until", "eps", "settle", "requires",
                  "scope", "target", "radius", "shape", "frame", "anchor",
-                 "spin", "rotation", "on"} | _EFFECT_PARAMS | _DEPARTURE_PARAMS,
+                 "spin", "rotation", "size", "patrol", "inset",
+                 "on"} | _EFFECT_PARAMS | _DEPARTURE_PARAMS,
     "move":     {"duration", "timeout", "until", "eps", "settle", "requires",
                  "scope", "target", "on"} | _EFFECT_PARAMS | _DEPARTURE_PARAMS,
     "converge": {"duration", "timeout", "until", "eps", "settle", "requires",
@@ -311,6 +322,7 @@ _ANCHOR_ENUM = {
 _MOTION_ENUM = {
     "static": BSEMotion.STATIC,
     "spin":   BSEMotion.SPIN,
+    "patrol": BSEMotion.PATROL,
 }
 _EVENT_ENUM = {
     "achieved":       ChoreoEvent.ACHIEVED,
@@ -379,6 +391,9 @@ class NormalizedStep:
     motion:              str = "static"             # form only (§6)
     spin_rate_radps:     Optional[float] = None      # motion == "spin" only
     rotation_rad:        Optional[float] = None      # form only: orientation in its frame
+    patrol:              Optional[str] = None       # motion == "patrol" only
+    patrol_inset:        Optional[float] = None     # motion == "patrol" only
+    extent:              Optional[Tuple[float, float]] = None  # shape == "tiles" only
     name:                Optional[str] = None       # §8.3 goto target name
     on:                  List[NormalizedTransition] = field(default_factory=list)
     indicator:           Optional[str] = None       # §12 Stage 5 effect
@@ -850,12 +865,47 @@ def _parse_step(index: int, table: dict, name_to_index: dict,
                         step.anchor_select = "landmark"
                     else:
                         step.anchor_select = sel
+        tiles = goal == "form" and params.get("shape") == "tiles"
+        if tiles:
+            if "radius" in params:
+                raise ScriptError(f"{where}: shape = \"tiles\" takes "
+                                  f"size = [width, height], not a radius")
+            size = params.get("size")
+            if (not isinstance(size, list) or len(size) != 2):
+                raise ScriptError(f"{where}: shape = \"tiles\" needs "
+                                  f"size = [width, height]")
+            step.extent = (parse_length_m(size[0], where),
+                           parse_length_m(size[1], where))
+        elif "size" in params:
+            raise ScriptError(f"{where}: 'size' only applies with "
+                              f"shape = \"tiles\"")
+        if "patrol" in params:
+            if not tiles:
+                raise ScriptError(f"{where}: 'patrol' only applies with "
+                                  f"shape = \"tiles\"")
+            if "spin" in params:
+                raise ScriptError(f"{where}: 'patrol' and 'spin' are both "
+                                  f"motions — choose one")
+            if params["patrol"] not in PATROLS:
+                raise ScriptError(f"{where}: unknown patrol "
+                                  f"{params['patrol']!r} "
+                                  f"(known: {sorted(PATROLS)})")
+            if step.advance_on_achieved:
+                raise ScriptError(f"{where}: a patrol is never achieved — "
+                                  f"drop until = \"achieved\" and let "
+                                  f"'duration' end the step")
+            step.motion = "patrol"
+            step.patrol = params["patrol"]
+            if "inset" in params:
+                step.patrol_inset = parse_length_m(params["inset"], where)
+        elif "inset" in params:
+            raise ScriptError(f"{where}: 'inset' only applies with 'patrol'")
         if "radius" in params:
             step.radius = parse_length_m(params["radius"], where)
         elif goal == "disperse":
             raise ScriptError(f"{where}: 'disperse' needs a radius "
                               f"(minimum spacing)")
-        elif goal == "form":
+        elif goal == "form" and not tiles:
             raise ScriptError(
                 f"{where}: 'form' needs a radius — with radius 0 the BSE "
                 f"assigns every element the SAME vertex (target + "
@@ -1021,10 +1071,10 @@ def _derived_capability_warnings(where: str, step: NormalizedStep) -> List[str]:
     an author sees it here rather than discovering it as a surprise
     -EPERM on an element that turns out not to have the capability."""
     out = []
-    if step.motion == "spin" and \
+    if step.motion in ("spin", "patrol") and \
             not (step.required_caps & ChoreoCapabilities.LOCOMOTION):
         out.append(
-            f"{where}: motion = \"spin\" requires locomotion at runtime "
+            f"{where}: motion = \"{step.motion}\" requires locomotion at runtime "
             f"(Choreo SDK Design doc §11) even though 'requires' doesn't "
             f"list it — add requires = [\"locomotion\", ...] to make it "
             f"explicit")
@@ -1250,6 +1300,12 @@ def _normalized_to_choreo_steps(steps: List[NormalizedStep]) -> List[ChoreoStep]
             goal.spin_rate_radps = s.spin_rate_radps
         if s.rotation_rad is not None:
             goal.rotation_rad = s.rotation_rad
+        if s.patrol is not None:
+            goal.patrol = BSEPatrol(PATROLS[s.patrol])
+        if s.patrol_inset is not None:
+            goal.patrol_inset = s.patrol_inset
+        if s.extent is not None:
+            goal.extent_x, goal.extent_y = s.extent
         if s.achieve_eps is not None:
             goal.achieve_eps = s.achieve_eps
         if s.achieve_hold_ms is not None:

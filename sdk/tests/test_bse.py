@@ -18,7 +18,7 @@ from tapestry.bse import (ACHIEVE_EPS_DEFAULT, ACHIEVE_HOLD_MS_DEFAULT,
                           EXCHANGE_OMEGA_RADPS, EXCHANGE_STANDOFF_M,
                           WM_CYCLE_MS, BSE, BSEAnchorSelector, BSEDirective,
                           BSEDirectiveType, BSEFrame, BSEIntent,
-                          BSEIntentType, BSEMotion, BSEShape)
+                          BSEIntentType, BSEMotion, BSEPatrol, BSEShape)
 
 HEALTHY = scr(QUORUM_HEALTHY)
 
@@ -124,6 +124,124 @@ def test_form_grid_handles_a_non_square_count():
                                      shape=BSEShape.GRID), [(0, 0)] * 5)
     assert_same_points(targets, [(-1.0, -0.5), (0.0, -0.5), (1.0, -0.5),
                                  (-1.0, 0.5), (0.0, 0.5)])
+
+
+def tiles(n_extent=(80.0, 100.0), **kw):
+    return BSEIntent(type=BSEIntentType.FORM, target=(40.0, 50.0, 0.0),
+                     shape=BSEShape.TILES, extent_x=n_extent[0],
+                     extent_y=n_extent[1], **kw)
+
+
+def test_form_tiles_four_split_the_rectangle_two_by_two():
+    targets = form_targets(tiles(), [(40, 50)] * 4)
+    assert_same_points(targets, [(20, 25), (60, 25), (20, 75), (60, 75)])
+
+
+def test_form_tiles_five_halve_the_rectangle_in_equal_areas():
+    """Cut across y (the longer side) 2 : 3, then each part again."""
+    targets = form_targets(tiles(), [(40, 50)] * 5)
+    assert_same_points(targets, [(20, 20), (60, 20), (40 / 3, 70),
+                                 (160 / 3, 55), (160 / 3, 85)])
+
+
+def test_form_tiles_seven():
+    third = 300 / 7                     # the 3 : 4 cut across y
+    upper = (100 - third) / 2           # each of the top 4 split in two
+    targets = form_targets(tiles(), [(40, 50)] * 7)
+    assert_same_points(targets, [
+        (40 / 3, third / 2), (40, third / 2), (200 / 3, third / 2),
+        (20, third + upper / 2), (20, third + 1.5 * upper),
+        (60, third + upper / 2), (60, third + 1.5 * upper)])
+
+
+def test_form_tiles_a_newcomer_moves_every_tile():
+    """Equal areas: 4 -> 5 changes every tile, so no centre survives."""
+    four = set((round(t[0], 6), round(t[1], 6))
+               for t in form_targets(tiles(), [(40, 50)] * 4))
+    five = set((round(t[0], 6), round(t[1], 6))
+               for t in form_targets(tiles(), [(40, 50)] * 5))
+    assert not four & five
+
+
+def patrol(pattern, **kw):
+    return tiles(motion=BSEMotion.PATROL, patrol=pattern, achieve_eps=1.0,
+                 **kw)
+
+
+def test_patrol_ccw_starts_at_the_nearest_inset_corner():
+    """Solo: the tile is the whole 80 x 100; inset 10 -> corners at
+    (10, 10), (70, 10), (70, 90), (10, 90)."""
+    b = run(0, patrol(BSEPatrol.CCW, patrol_inset=10.0), solo(65, 85))
+    approx_xy(b.get_directive().target, (70, 90))
+
+
+def test_patrol_ccw_moves_on_to_the_next_corner_when_reached():
+    b = BSE(0)
+    b.submit_intent(patrol(BSEPatrol.CCW, patrol_inset=10.0))
+    b.tick(solo(65, 85), HEALTHY)
+    b.tick(solo(70.5, 90), HEALTHY)          # within eps of (70, 90)
+    approx_xy(b.get_directive().target, (10, 90))   # CCW: next is top-left
+    b.tick(solo(10, 89.5), HEALTHY)
+    approx_xy(b.get_directive().target, (10, 10))
+
+
+def test_patrol_cw_goes_the_other_way():
+    b = BSE(0)
+    b.submit_intent(patrol(BSEPatrol.CW, patrol_inset=10.0))
+    b.tick(solo(65, 85), HEALTHY)
+    b.tick(solo(70, 90), HEALTHY)
+    approx_xy(b.get_directive().target, (70, 10))
+
+
+def test_patrol_default_inset_is_a_fifth_of_the_shorter_side():
+    b = run(0, patrol(BSEPatrol.CCW), solo(0, 0))
+    approx_xy(b.get_directive().target, (16, 16))   # 0.2 * 80 = 16
+
+
+def test_patrol_restarts_at_the_nearest_corner_of_a_new_tile():
+    """A peer joins: the solo tile becomes the top half, and the loop
+    restarts at that tile's nearest corner instead of keeping its old
+    one."""
+    b = BSE(0)
+    b.submit_intent(patrol(BSEPatrol.CCW, patrol_inset=5.0))
+    b.tick(wm([(70, 60)], self_id=0), HEALTHY)
+    approx_xy(b.get_directive().target, (75, 95))
+    b.tick(wm([(70, 60), (40, 20)], self_id=0), HEALTHY)
+    approx_xy(b.get_directive().target, (75, 55))
+
+
+def test_patrol_random_stays_inside_the_inset_tile():
+    b = BSE(3)
+    b.submit_intent(patrol(BSEPatrol.RANDOM, patrol_inset=10.0))
+    seen = set()
+    pos = (40.0, 50.0)
+    for _ in range(40):
+        b.tick(solo(*pos, element_id=3), HEALTHY)
+        t = b.get_directive().target
+        assert 10 <= t[0] <= 70 and 10 <= t[1] <= 90
+        seen.add((round(t[0], 3), round(t[1], 3)))
+        pos = (t[0], t[1])                   # arrive: the next tick redraws
+    assert len(seen) == 40
+
+
+def test_patrol_random_points_differ_by_element():
+    a = run(1, patrol(BSEPatrol.RANDOM), solo(40, 50, element_id=1))
+    b = run(2, patrol(BSEPatrol.RANDOM), solo(40, 50, element_id=2))
+    assert a.get_directive().target != b.get_directive().target
+
+
+def test_patrol_is_never_achieved():
+    b = run(0, patrol(BSEPatrol.CCW, patrol_inset=10.0), solo(10, 10),
+            ticks=100)
+    assert b.goal_achieved() is False
+
+
+def test_patrol_needs_tiles():
+    """Any other shape holds its vertex, as STATIC."""
+    b = run(0, BSEIntent(type=BSEIntentType.FORM, target=(10.0, 20.0, 0.0),
+                         radius=5.0, shape=BSEShape.LINE,
+                         motion=BSEMotion.PATROL), solo())
+    approx_xy(b.get_directive().target, (10.0, 20.0))
 
 
 RING4 = BSEIntent(type=BSEIntentType.FORM, target=(50.0, 50.0, 0.0),

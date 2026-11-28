@@ -346,6 +346,10 @@ typedef struct {
     tapestry_bse_motion_t motion;
     float                 spin_rate_radps;  /* motion == SPIN only */
     float                 rotation_rad;        /* FORM: orientation in its frame, rad CCW */
+    tapestry_bse_patrol_t patrol;        /* motion == PATROL only (bse.h)       */
+    float                 patrol_inset;  /* motion == PATROL; 0 = default       */
+    float                 extent_x;      /* FORM shape TILES: rectangle width   */
+    float                 extent_y;      /* FORM shape TILES: rectangle height  */
 
     uint8_t               slot_shift;    /* EXCHANGE ring rotation (0 → 1)        */
     bool                  direct_path;   /* EXCHANGE beeline vs centroid arc
