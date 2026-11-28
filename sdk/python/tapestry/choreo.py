@@ -8,7 +8,7 @@ scope. Backed by the BSE engine from sdk/python/tapestry/bse.py.
 
 import errno as _errno
 from .bse import (BSE, BSEIntent, BSEIntentType, BSEShape, BSEDirective,
-                  BSEFrame, BSEAnchorSelector, BSEMotion)
+                  BSEFrame, BSEAnchorSelector, BSEMotion, BSEPatrol)
 from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Optional, List
@@ -81,6 +81,7 @@ class GoalShape(IntEnum):
     CIRCLE = 1
     LINE   = 2
     GRID   = 3
+    TILES  = 4
 
 
 class SubstrateSignal(IntEnum):
@@ -210,6 +211,10 @@ class Goal:
     motion:          BSEMotion = BSEMotion.STATIC   # FORM only (bse.py §6)
     spin_rate_radps: float = 0.0                    # motion==SPIN only
     rotation_rad:       float = 0.0                    # FORM: orientation in its frame, rad CCW
+    patrol:          BSEPatrol = BSEPatrol.CCW      # motion==PATROL only
+    patrol_inset:    float = 0.0                    # motion==PATROL; 0 = default
+    extent_x:        float = 0.0                    # shape==TILES: rectangle width
+    extent_y:        float = 0.0                    # shape==TILES: rectangle height
     id:              int = 0     # caller-assigned goal identity; 0 = anonymous.
                                  # Opaque to Tapestry — never generated or
                                  # interpreted here. Mirrors choreo_goal_t::id.
@@ -529,7 +534,8 @@ class Choreo:
                 return -1
             if not st.advance_on_achieved and st.max_duration_ms == 0:
                 return -1   # no exit condition — stalls by construction
-            if st.goal.motion == BSEMotion.SPIN and st.max_duration_ms == 0:
+            if st.goal.motion in (BSEMotion.SPIN, BSEMotion.PATROL) and \
+                    st.max_duration_ms == 0:
                 # A non-terminal motion never "completes" (bse.py §6) —
                 # until=achieved alone is not a sufficient exit, only a
                 # valid early-advance on top of a real duration bound.
@@ -1050,12 +1056,12 @@ class Choreo:
         floor, not solely the author's explicit required_caps — an axis
         value that demands a capability requires it whether or not the
         author declared it.  Mirrors derived_caps() in choreo.c:
-          - motion == SPIN -> LOCOMOTION.
+          - motion == SPIN or PATROL -> LOCOMOTION.
           - (type in (FORM, CONVERGE)) and frame == ABSOLUTE -> ABS_POSITION
             — only these two goal types read frame at all (bse.py §5).
         """
         caps = goal.required_caps
-        if goal.motion == BSEMotion.SPIN:
+        if goal.motion in (BSEMotion.SPIN, BSEMotion.PATROL):
             caps |= ChoreoCapabilities.LOCOMOTION
         if goal.type in (GoalType.FORM, GoalType.CONVERGE) and \
                 goal.frame == BSEFrame.ABSOLUTE:
@@ -1085,6 +1091,10 @@ class Choreo:
             motion          = goal.motion,
             spin_rate_radps = goal.spin_rate_radps,
             rotation_rad       = goal.rotation_rad,
+            patrol          = goal.patrol,
+            patrol_inset    = goal.patrol_inset,
+            extent_x        = goal.extent_x,
+            extent_y        = goal.extent_y,
             slot_shift      = goal.slot_shift,
             direct_path     = goal.direct_path,
             achieve_eps     = goal.achieve_eps,

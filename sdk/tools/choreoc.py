@@ -70,6 +70,7 @@ SHAPE_ENUM = {
     "circle": "TAPESTRY_BSE_SHAPE_CIRCLE",
     "line":   "TAPESTRY_BSE_SHAPE_LINE",
     "grid":   "TAPESTRY_BSE_SHAPE_GRID",
+    "tiles":  "TAPESTRY_BSE_SHAPE_TILES",
 }
 
 FRAME_ENUM = {
@@ -102,6 +103,13 @@ def fact_type_expr(t: int) -> str:
 MOTION_ENUM = {
     "static": "TAPESTRY_BSE_MOTION_STATIC",
     "spin":   "TAPESTRY_BSE_MOTION_SPIN",
+    "patrol": "TAPESTRY_BSE_MOTION_PATROL",
+}
+
+PATROL_ENUM = {
+    "ccw":    "TAPESTRY_BSE_PATROL_CCW",
+    "cw":     "TAPESTRY_BSE_PATROL_CW",
+    "random": "TAPESTRY_BSE_PATROL_RANDOM",
 }
 
 EVENT_ENUM = {
@@ -252,6 +260,13 @@ def emit_step(s: NormalizedStep) -> str:
         goal_fields.append(f".spin_rate_radps = {c_float(s.spin_rate_radps)}")
     if s.rotation_rad is not None:
         goal_fields.append(f".rotation_rad = {c_float(s.rotation_rad)}")
+    if s.patrol is not None:
+        goal_fields.append(f".patrol = {PATROL_ENUM[s.patrol]}")
+    if s.patrol_inset is not None:
+        goal_fields.append(f".patrol_inset = {c_float(s.patrol_inset)}")
+    if s.extent is not None:
+        goal_fields.append(f".extent_x = {c_float(s.extent[0])}")
+        goal_fields.append(f".extent_y = {c_float(s.extent[1])}")
     if s.required_caps:
         goal_fields.append(f".required_caps = {caps_expr(s.required_caps)}")
     if s.slot_shift is not None:

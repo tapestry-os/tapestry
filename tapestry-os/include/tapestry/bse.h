@@ -122,10 +122,20 @@ typedef enum {
     TAPESTRY_BSE_INTENT_EXCHANGE = 6,   /* rotate stations by slot_shift  */
 } tapestry_bse_intent_type_t;
 
+/*
+ * TILES splits an extent_x by extent_y rectangle, centred on the frame
+ * origin, into one tile per participant and puts each slot at its tile's
+ * centre. The split is recursive halving: cut across the longer side (x on
+ * a tie) in proportion to count/2 tiles below or left of the cut and the
+ * rest, then cut each part the same way. Every tile gets an equal share of
+ * the area and the rectangle is always covered, so adding or losing a
+ * participant changes every tile. radius is unused.
+ */
 typedef enum {
     TAPESTRY_BSE_SHAPE_CIRCLE = 1,
     TAPESTRY_BSE_SHAPE_LINE   = 2,
     TAPESTRY_BSE_SHAPE_GRID   = 3,
+    TAPESTRY_BSE_SHAPE_TILES  = 4,
 } tapestry_bse_shape_t;
 
 /* ── Frames and anchors (FORM / CONVERGE only) ───────────────────────────── */
@@ -206,7 +216,33 @@ typedef enum {
 typedef enum {
     TAPESTRY_BSE_MOTION_STATIC = 0,   /* reference fixed at activation (today) */
     TAPESTRY_BSE_MOTION_SPIN   = 1,   /* reference rotates about the frame origin */
+    TAPESTRY_BSE_MOTION_PATROL = 2,   /* each element patrols its own tile */
 } tapestry_bse_motion_t;
+
+/*
+ * PATROL (shape TILES only; any other shape behaves as STATIC): instead of
+ * holding its tile's centre, each element keeps moving inside its tile,
+ * patrol_inset in from the tile's edges (0 = a fifth of the tile's shorter
+ * side), so elements in neighbouring tiles stay apart.
+ *
+ *   CCW / CW  drive the inset rectangle's corners in turn, counter-clockwise
+ *             or clockwise in the shape's frame (y up). After a change of
+ *             tile, the loop restarts at the corner nearest the element.
+ *   RANDOM    drive to a random point in the inset rectangle, then another.
+ *             Points are drawn per element from a generator seeded by its
+ *             id, and kept as fractions of the tile, so a tile that moves
+ *             or resizes carries the pending point with it.
+ *
+ * The element moves on once it is within achieve_eps of the current point
+ * (choose it above the platform's own arrival tolerance, or the element
+ * stops short and waits). A patrol never completes: it is never achieved,
+ * and like SPIN it needs a real duration bound (choreo.c).
+ */
+typedef enum {
+    TAPESTRY_BSE_PATROL_CCW    = 0,
+    TAPESTRY_BSE_PATROL_CW     = 1,
+    TAPESTRY_BSE_PATROL_RANDOM = 2,
+} tapestry_bse_patrol_t;
 
 /* Achievement defaults (meter scale — see the units note above). */
 #define TAPESTRY_BSE_ACHIEVE_EPS_DEFAULT      0.5f
@@ -263,6 +299,13 @@ typedef struct {
      * is the default — every existing intent is unaffected. */
     tapestry_bse_motion_t          motion;
     float                          spin_rate_radps;  /* motion == SPIN only */
+    tapestry_bse_patrol_t          patrol;           /* motion == PATROL only */
+    float                          patrol_inset;     /* motion == PATROL; 0 = default */
+
+    /* FORM shape TILES only: the tiled rectangle's full width and height,
+     * before rotation. */
+    float                          extent_x;
+    float                          extent_y;
 
     /* FORM only: the shape's orientation in its frame — a rotation about
      * the frame origin, radians, CCW (a circle's first vertex at

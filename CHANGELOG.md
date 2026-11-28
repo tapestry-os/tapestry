@@ -30,6 +30,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the field in the LH2 site frame, and `DOTBOT_CRUISE_MM_S` sets the cruise
   speed. With LH2, the event log carries the LH2 counters (`lh2 ...: isr=
   ka= fixes=`).
+- FORM shape `tiles` (`size = [w, h]`): the rectangle is halved recursively
+  into one equal-area tile per participant, so adding or losing one changes
+  every tile. Motion `patrol` (`"ccw"`, `"cw"` or `"random"`, with `inset`)
+  keeps each element moving inside its own tile; a patrol is never achieved
+  and needs a duration. In `bse.c`, `bse.py`, `choreoc` and the TOML parser.
+- `examples/warehouse/elastic-patrol.choreo.toml`: robots share the floor in
+  equal tiles and patrol them, re-dividing as robots join or leave.
 
 ### Changed
 - README rewritten around physical collectives, with a Choreo quickstart that

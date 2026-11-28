@@ -223,8 +223,8 @@ static int caps_satisfied(choreo_capabilities_t required)
  * declare it ("a derived floor the author can add to but not subtract
  * from"):
  *
- *   motion == SPIN -> CHOREO_CAP_LOCOMOTION.  Maps to SCR_CAP_ACTUATOR;
- *   every real SPIN user already has it in practice.
+ *   motion == SPIN or PATROL -> CHOREO_CAP_LOCOMOTION.  Maps to
+ *   SCR_CAP_ACTUATOR; every real SPIN user already has it in practice.
  *
  *   (type == FORM || type == CONVERGE) && frame == ABSOLUTE ->
  *   CHOREO_CAP_ABS_POSITION.  Only these two goal types read frame at all
@@ -241,7 +241,8 @@ static int caps_satisfied(choreo_capabilities_t required)
 static choreo_capabilities_t derived_caps(const choreo_goal_t *goal)
 {
     choreo_capabilities_t caps = goal->required_caps;
-    if (goal->motion == TAPESTRY_BSE_MOTION_SPIN) {
+    if (goal->motion == TAPESTRY_BSE_MOTION_SPIN ||
+        goal->motion == TAPESTRY_BSE_MOTION_PATROL) {
         caps |= CHOREO_CAP_LOCOMOTION;
     }
     if ((goal->type == CHOREO_GOAL_FORM || goal->type == CHOREO_GOAL_CONVERGE) &&
@@ -278,6 +279,10 @@ static tapestry_bse_intent_t goal_to_intent(const choreo_goal_t *goal)
     intent.motion          = goal->motion;
     intent.spin_rate_radps = goal->spin_rate_radps;
     intent.rotation_rad       = goal->rotation_rad;
+    intent.patrol          = goal->patrol;
+    intent.patrol_inset    = goal->patrol_inset;
+    intent.extent_x        = goal->extent_x;
+    intent.extent_y        = goal->extent_y;
     intent.slot_shift      = goal->slot_shift;
     intent.direct_path     = goal->direct_path;
     intent.achieve_eps     = goal->achieve_eps;
@@ -541,7 +546,8 @@ static int validate_steps(const choreo_step_t *steps, uint8_t n_steps,
         if (!st->advance_on_achieved && st->max_duration_ms == 0u) {
             return -1;   /* no exit condition — stalls by construction */
         }
-        if (st->goal.motion == TAPESTRY_BSE_MOTION_SPIN &&
+        if ((st->goal.motion == TAPESTRY_BSE_MOTION_SPIN ||
+             st->goal.motion == TAPESTRY_BSE_MOTION_PATROL) &&
             st->max_duration_ms == 0u) {
             /* A non-terminal motion never "completes" (bse.h §6) —
              * until=achieved alone is not a sufficient exit for a

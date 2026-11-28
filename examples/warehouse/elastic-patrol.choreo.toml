@@ -1,0 +1,45 @@
+# elastic-patrol.choreo.toml — warehouse zones that re-divide themselves.
+#
+# The floor is split into one equal-area tile per robot, and each robot
+# patrols its own tile counter-clockwise. Nothing here names a robot or a
+# fleet size: every robot counts the peers it hears, lays out the same
+# tiles, and takes the one the minimum-total-travel assignment gives it
+# (bse.h, shape TILES). Add a robot and every tile shrinks and moves; pick
+# one up and the others share out its floor within a few seconds.
+#
+# Units are the DotBot app's logical units on a 1.23 m x 1.49 m arena,
+# built with
+#
+#   -DCHOREO=warehouse/elastic-patrol -DDOTBOT_FIELD_MM=1500 \
+#   -DDOTBOT_ARENA_W_MM=1230 -DDOTBOT_ARENA_H_MM=1490 \
+#   -DDOTBOT_FIELD_X_MM=<arena's top-left x> -DDOTBOT_FIELD_Y_MM=<... y>
+#
+# (the LH2 site frame's corner of the arena), so 1 unit = 15 mm and the
+# arena is [0, 82] x [0, 99.3]. With 4 robots each tile is about
+# 615 x 745 mm; with 7, about 410 x 640 or 615 x 425 mm.
+
+choreo = "wh-elastic-patrol"
+
+# Settle where each robot acquired its heading while every robot's gossip
+# arrives, so the first layout already counts the whole fleet.
+[[steps]]
+hold = { duration = "5s", requires = ["locomotion"] }
+
+[[steps]]
+name = "patrol"
+[steps.form]
+shape     = "tiles"
+target    = [41.0, 49.65, 0.0]
+size      = [82.0, 99.3]
+patrol    = "ccw"
+# 98 mm in from every tile edge: robots on either side of a shared edge
+# stay 195 mm apart, beyond the DotBots' 150 mm emergency separation, with
+# room for the 30-80 mm a robot swings wide after a corner.
+inset     = 6.5
+# Next corner once within 45 mm: above the tracker's 25 mm arrival
+# tolerance, so a robot moves on rather than stopping short of a corner.
+eps       = 3.0
+duration  = "30min"
+indicator = "active"
+telemetry_tag = "patrol"
+requires  = ["locomotion", "abs_position"]

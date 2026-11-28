@@ -107,7 +107,7 @@ hold = { duration = "8s", requires = ["locomotion"] }
 |---|---|---|
 | `hold` | the element's own current station (coordinate-free) | — |
 | `exchange` | participants' own stations, rotated (coordinate-free) | `shift` (ring rotation, default 1), `path` |
-| `form` | a point + shape (see [Frames and anchors](#frames-and-anchors)) | `target = [x, y, z]` (or `frame`/`anchor`), `radius` (required — radius 0 would send every element to the same vertex), `shape`, `spin`, `rotation` (see [Motion](#motion)) |
+| `form` | a point + shape (see [Frames and anchors](#frames-and-anchors)) | `target = [x, y, z]` (or `frame`/`anchor`), `radius` (required — radius 0 would send every element to the same vertex; `size` instead for `shape = "tiles"`), `shape`, `spin`, `rotation`, `patrol`, `inset` (see [Motion](#motion)) |
 | `move` | an absolute point | `target = [x, y, z]` |
 | `converge` | a point (see [Frames and anchors](#frames-and-anchors)) | `target = [x, y, z]` (or `frame`/`anchor`) |
 | `disperse` | current positions, spread apart | `radius` (required — minimum spacing) |
@@ -153,7 +153,7 @@ checked at deploy time regardless:
 
 | If a step has... | it also requires... |
 |---|---|
-| `motion`/`spin` (i.e. `form` + `spin = ...`) | `locomotion` |
+| `motion`/`spin` or `patrol` (i.e. `form` + `spin = ...` or `patrol = ...`) | `locomotion` |
 | `frame = "absolute"` (the default, `form`/`converge` only) | `abs_position` |
 
 This is not optional and there is no way to opt out of it — it reflects
@@ -299,6 +299,33 @@ and-done one, so `duration`/`timeout` is doing real work here, not just
 satisfying the universal time-bound requirement. `until = "achieved"` is
 still allowed alongside it as an early-lock ("stop spinning once I first
 land on-station"), but never as the *only* exit.
+
+**Tiles and `patrol`** — `shape = "tiles"` takes `size = [width, height]`
+instead of a radius and splits that rectangle, centred on the target, into
+one equal-area tile per element: it cuts across the longer side in
+proportion to half the elements and the rest, then cuts each part the same
+way. The rectangle is always covered, so one element joining or leaving
+changes every tile. Each element takes a tile by the same minimum-total-
+travel assignment as every other shape. `patrol` keeps it moving inside
+its tile instead of holding the centre: `"ccw"` or `"cw"` drives the
+corners of a rectangle `inset` in from the tile's edges (default a fifth
+of the tile's shorter side), `"random"` drives to random points in it. It
+moves on once within `eps` of each point, so set `eps` above the
+platform's own arrival tolerance. Like `spin`, a patrol needs
+`locomotion` and never completes; unlike `spin`, `until = "achieved"` is
+rejected, since it could never fire.
+
+```toml
+[[steps]]
+[steps.form]
+shape    = "tiles"
+target   = [40.0, 50.0, 0.0]
+size     = [80.0, 100.0]
+patrol   = "ccw"
+inset    = 7.5
+eps      = 3.0
+duration = "30min"
+```
 
 **`orbit` preset** — `form` + `spin` around an anchor is common enough to
 name directly:

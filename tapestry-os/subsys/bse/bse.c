@@ -127,6 +127,18 @@ typedef struct {
      * a new activation, same as ex_progress accumulates EXCHANGE's arc. */
     float spin_theta;
 
+    /* FORM motion == PATROL: which tile the patrol belongs to (slot index
+     * and participant count; a change of either restarts a loop at the
+     * nearest corner), the loop's current corner (-1 = not chosen yet), and
+     * RANDOM's pending point as fractions of the tile plus its generator
+     * (0 = not seeded yet). */
+    int      patrol_slot;
+    int      patrol_count;
+    int      patrol_corner;
+    bool     patrol_pt_valid;
+    float    patrol_u, patrol_v;
+    uint32_t patrol_rng;
+
     /* FORM/CONVERGE frame == ELEMENT: debounced anchor selector resolution
      * (bse.h's TAPESTRY_BSE_ANCHOR_HOLD_MS comment).  anchor_locked is the
      * currently-committed anchor id a directive is computed against;
@@ -276,11 +288,63 @@ static int collect_participants(const world_model_t *wm,
 static bool  s_form_bounds_set;
 static float s_form_min_x, s_form_min_y, s_form_max_x, s_form_max_y;
 
+/* TILES: tile k of `count` — centre as an UNROTATED offset from the frame
+ * origin, and half width/height. Recursive halving (bse.h): split the
+ * rectangle across its longer side (x on a tie) in proportion to the
+ * count/2 tiles that go below or left of the cut and the rest, and recurse
+ * into the part holding tile k. Every tile gets an equal share of the area. */
+static void tiles_cell(int k, int count, float *ox, float *oy,
+                       float *hx, float *hy)
+{
+    float x0 = -0.5f * s_intent.extent_x;
+    float y0 = -0.5f * s_intent.extent_y;
+    float w  = s_intent.extent_x;
+    float h  = s_intent.extent_y;
+    int   n  = count;
+    while (n > 1) {
+        int   n1   = n / 2;
+        float frac = (float)n1 / (float)n;
+        bool  in1  = k < n1;
+        if (w >= h) {
+            float w1 = w * frac;
+            if (in1) {
+                w = w1;
+            } else {
+                x0 += w1;
+                w  -= w1;
+            }
+        } else {
+            float h1 = h * frac;
+            if (in1) {
+                h = h1;
+            } else {
+                y0 += h1;
+                h  -= h1;
+            }
+        }
+        if (in1) {
+            n = n1;
+        } else {
+            n -= n1;
+            k -= n1;
+        }
+    }
+    *hx = 0.5f * w;
+    *hy = 0.5f * h;
+    *ox = x0 + *hx;
+    *oy = y0 + *hy;
+}
+
 /* Slot k of `count` for intent.shape, as an UNROTATED offset from the
  * frame origin. */
 static void form_slot_offset(int k, int count, float *ox, float *oy)
 {
     switch (s_intent.shape) {
+    case TAPESTRY_BSE_SHAPE_TILES: {
+        float hx, hy;
+        tiles_cell(k, count, ox, oy, &hx, &hy);
+        break;
+    }
     case TAPESTRY_BSE_SHAPE_LINE:
         /* Evenly spaced along the X axis, spanning [-radius, +radius]. */
         *ox = (count > 1)
@@ -648,6 +712,105 @@ static bool resolve_effective_target(const world_model_t *wm,
     return resolved;
 }
 
+/* PATROL RANDOM's generator: xorshift32, seeded from this element's id so
+ * elements draw different points without sharing anything. A float in
+ * [0, 1) from the top 24 bits. */
+static float patrol_rand01(void)
+{
+    if (s_act.patrol_rng == 0u) {
+        s_act.patrol_rng = 0x9E3779B9u ^ ((uint32_t)s_self_id + 1u) * 0x85EBCA6Bu;
+        if (s_act.patrol_rng == 0u) {
+            s_act.patrol_rng = 1u;
+        }
+    }
+    uint32_t x = s_act.patrol_rng;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    s_act.patrol_rng = x;
+    return (float)(x >> 8) * (1.0f / 16777216.0f);
+}
+
+/* PATROL: point (lx, ly) of a tile's own frame, placed in the world about
+ * the tile's centre with the shape's rotation (c, s). */
+static position_t patrol_place(position_t centre, float c, float s,
+                               float lx, float ly)
+{
+    position_t p;
+    p.x = centre.x + lx * c - ly * s;
+    p.y = centre.y + lx * s + ly * c;
+    p.z = centre.z;
+    return p;
+}
+
+/*
+ * PATROL (bse.h): the point this element drives to inside its tile.
+ * centre is the tile's (placed, rotated) centre, (c, s) the shape's
+ * rotation, hx/hy the tile's half size, slot/count which tile it is, own
+ * this element's position.
+ */
+static position_t patrol_target(position_t centre, float c, float s,
+                                float hx, float hy, int slot, int count,
+                                position_t own)
+{
+    float inset = s_intent.patrol_inset > 0.0f
+                  ? s_intent.patrol_inset
+                  : 0.2f * fminf(2.0f * hx, 2.0f * hy);
+    float ix  = fmaxf(hx - inset, 0.0f);
+    float iy  = fmaxf(hy - inset, 0.0f);
+    float eps = s_intent.achieve_eps > 0.0f
+                ? s_intent.achieve_eps
+                : TAPESTRY_BSE_ACHIEVE_EPS_DEFAULT;
+
+    bool new_tile = slot != s_act.patrol_slot || count != s_act.patrol_count;
+    s_act.patrol_slot  = slot;
+    s_act.patrol_count = count;
+
+    position_t p;
+    if (s_intent.patrol == TAPESTRY_BSE_PATROL_RANDOM) {
+        for (int draw = 0; draw < 2; draw++) {
+            if (!s_act.patrol_pt_valid) {
+                s_act.patrol_u        = patrol_rand01();
+                s_act.patrol_v        = patrol_rand01();
+                s_act.patrol_pt_valid = true;
+            }
+            p = patrol_place(centre, c, s, (2.0f * s_act.patrol_u - 1.0f) * ix,
+                             (2.0f * s_act.patrol_v - 1.0f) * iy);
+            if (hypotf(own.x - p.x, own.y - p.y) > eps) {
+                break;
+            }
+            s_act.patrol_pt_valid = false;   /* reached: draw the next */
+        }
+        return p;
+    }
+
+    /* CCW / CW: the inset rectangle's corners, counter-clockwise from
+     * bottom-left (y up). */
+    static const float k_cx[4] = { -1.0f, 1.0f, 1.0f, -1.0f };
+    static const float k_cy[4] = { -1.0f, -1.0f, 1.0f, 1.0f };
+    int step = s_intent.patrol == TAPESTRY_BSE_PATROL_CW ? 3 : 1;
+
+    if (new_tile || s_act.patrol_corner < 0) {
+        float best = INFINITY;
+        for (int i = 0; i < 4; i++) {
+            p = patrol_place(centre, c, s, k_cx[i] * ix, k_cy[i] * iy);
+            float d = hypotf(own.x - p.x, own.y - p.y);
+            if (d < best) {
+                best                = d;
+                s_act.patrol_corner = i;
+            }
+        }
+    }
+    int k = s_act.patrol_corner;
+    p = patrol_place(centre, c, s, k_cx[k] * ix, k_cy[k] * iy);
+    if (hypotf(own.x - p.x, own.y - p.y) <= eps) {
+        k = (k + step) % 4;
+        s_act.patrol_corner = k;
+        p = patrol_place(centre, c, s, k_cx[k] * ix, k_cy[k] * iy);
+    }
+    return p;
+}
+
 /*
  * Capture the EXCHANGE snapshot: participant stations frozen at this
  * instant, own → destination arc parameters about the centroid.
@@ -779,6 +942,11 @@ static void reset_activation(void)
     s_act.landmark_locked          = false;
     s_act.landmark_candidate_valid = false;
     s_act.spin_theta              = 0.0f;
+    s_act.patrol_slot             = -1;
+    s_act.patrol_count            = 0;
+    s_act.patrol_corner           = -1;
+    s_act.patrol_pt_valid         = false;
+    s_act.patrol_rng              = 0u;
 }
 
 /*
@@ -1083,7 +1251,21 @@ void bse_tick(const world_model_t *wm, const scr_state_t *scr)
             form_fit_axis(slot, count, 1, s_form_min_y, s_form_max_y);
         }
 
-        position_t tgt = slot[form_assign_slot(part_pos, slot, count, rank)];
+        int        mine = form_assign_slot(part_pos, slot, count, rank);
+        position_t tgt  = slot[mine];
+
+        if (s_intent.motion == TAPESTRY_BSE_MOTION_PATROL &&
+            s_intent.shape == TAPESTRY_BSE_SHAPE_TILES) {
+            /* Patrol the tile instead of holding its centre. Never
+             * achieved: no goal point (bse.h). */
+            float ox, oy, hx, hy;
+            tiles_cell(mine, count, &ox, &oy, &hx, &hy);
+            s_directive.type   = TAPESTRY_BSE_DIRECTIVE_MOVE_TO_POINT;
+            s_directive.target = patrol_target(tgt, c, s, hx, hy, mine, count,
+                                               part_pos[rank]);
+            s_goal_pt_valid    = false;
+            break;
+        }
 
         s_directive.type   = TAPESTRY_BSE_DIRECTIVE_MOVE_TO_POINT;
         s_directive.target = tgt;

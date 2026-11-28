@@ -86,6 +86,7 @@ class BSEShape(IntEnum):
     CIRCLE = 1
     LINE   = 2
     GRID   = 3
+    TILES  = 4   # extent_x x extent_y rectangle, one tile each (bse.h)
 
 
 class BSEDirectiveType(IntEnum):
@@ -129,6 +130,14 @@ class BSEMotion(IntEnum):
     (bse.h) — see that header for why CONVERGE never reads this."""
     STATIC = 0
     SPIN   = 1
+    PATROL = 2   # patrol own tile, shape TILES only (bse.h)
+
+
+class BSEPatrol(IntEnum):
+    """PATROL pattern. Mirrors tapestry_bse_patrol_t (bse.h)."""
+    CCW    = 0
+    CW     = 1
+    RANDOM = 2
 
 
 # ── Data classes ──────────────────────────────────────────────────────────────
@@ -153,6 +162,10 @@ class BSEIntent:
     motion:          BSEMotion = BSEMotion.STATIC  # FORM only (bse.h §6)
     spin_rate_radps: float = 0.0                   # motion==SPIN only
     rotation_rad:       float = 0.0                   # FORM: orientation in its frame, rad CCW
+    patrol:          BSEPatrol = BSEPatrol.CCW     # motion==PATROL only
+    patrol_inset:    float = 0.0                   # motion==PATROL; 0 = default
+    extent_x:        float = 0.0                   # shape==TILES: rectangle width
+    extent_y:        float = 0.0                   # shape==TILES: rectangle height
 
 
 @dataclass
@@ -235,6 +248,15 @@ class BSE:
         # FORM motion == SPIN: accumulated rotation since activation. Pure
         # time integration, reset only on a new activation.
         self._spin_theta: float = 0.0
+        # FORM motion == PATROL (mirrors bse.c's patrol_* activation
+        # fields): the tile the patrol belongs to, the loop's corner (-1 =
+        # not chosen), RANDOM's pending point as tile fractions, and its
+        # generator state (0 = not seeded).
+        self._patrol_slot: int = -1
+        self._patrol_count: int = 0
+        self._patrol_corner: int = -1
+        self._patrol_pt: Optional[Tuple[float, float]] = None
+        self._patrol_rng: int = 0
         # Tick-scoped (also reset at the top of tick(), like _goal_pt) —
         # see anchor_lost().
         self._anchor_lost: bool = False
@@ -262,14 +284,18 @@ class BSE:
                 self._ex, self._move_offset, self._anchor_locked_id,
                 self._anchor_candidate_id, self._anchor_candidate_ms,
                 self._landmark_locked_key, self._landmark_candidate_key,
-                self._landmark_candidate_ms, self._spin_theta)
+                self._landmark_candidate_ms, self._spin_theta,
+                self._patrol_slot, self._patrol_count, self._patrol_corner,
+                self._patrol_pt, self._patrol_rng)
 
     def _restore_activation(self, snapshot: tuple) -> None:
         (self._achieved, self._achieve_accum, self._hold_station,
          self._ex, self._move_offset, self._anchor_locked_id,
          self._anchor_candidate_id, self._anchor_candidate_ms,
          self._landmark_locked_key, self._landmark_candidate_key,
-         self._landmark_candidate_ms, self._spin_theta) = snapshot
+         self._landmark_candidate_ms, self._spin_theta,
+         self._patrol_slot, self._patrol_count, self._patrol_corner,
+         self._patrol_pt, self._patrol_rng) = snapshot
 
     def preempt_intent(self, intent: BSEIntent) -> int:
         """Like submit_intent(), but saves the displaced intent and its
@@ -336,7 +362,9 @@ class BSE:
 
         elif intent.type == BSEIntentType.FORM:
             self._directive = self._form_directive(wm_entries, intent, scr_state)
-            if self._directive.type == BSEDirectiveType.MOVE_TO_POINT:
+            if self._directive.type == BSEDirectiveType.MOVE_TO_POINT and \
+                    not self._patrolling(intent):
+                # A patrol has no goal point: never achieved (bse.h).
                 self._goal_pt = self._directive.target
 
         elif intent.type == BSEIntentType.MOVE:
@@ -762,10 +790,114 @@ class BSE:
             self._achieve_accum = 0
         self._achieved = self._achieve_accum >= hold
 
+    @staticmethod
+    def _patrolling(intent: BSEIntent) -> bool:
+        return (intent.motion == BSEMotion.PATROL and
+                intent.shape == BSEShape.TILES)
+
+    @staticmethod
+    def _tiles_cell(intent: BSEIntent, k: int,
+                    n: int) -> Tuple[float, float, float, float]:
+        """Tile k of n: (ox, oy, hx, hy) — unrotated centre offset from
+        the frame origin and half size. Recursive halving across the
+        longer side, equal areas (mirrors tiles_cell() in bse.c)."""
+        x0, y0 = -0.5 * intent.extent_x, -0.5 * intent.extent_y
+        w, h = intent.extent_x, intent.extent_y
+        while n > 1:
+            n1 = n // 2
+            frac = n1 / n
+            in1 = k < n1
+            if w >= h:
+                w1 = w * frac
+                if in1:
+                    w = w1
+                else:
+                    x0 += w1
+                    w -= w1
+            else:
+                h1 = h * frac
+                if in1:
+                    h = h1
+                else:
+                    y0 += h1
+                    h -= h1
+            if in1:
+                n = n1
+            else:
+                n -= n1
+                k -= n1
+        return (x0 + 0.5 * w, y0 + 0.5 * h, 0.5 * w, 0.5 * h)
+
+    def _patrol_rand01(self) -> float:
+        """xorshift32 seeded from the element id (mirrors
+        patrol_rand01() in bse.c)."""
+        if self._patrol_rng == 0:
+            self._patrol_rng = (0x9E3779B9 ^ (((self.element_id + 1)
+                                               * 0x85EBCA6B) & 0xFFFFFFFF))
+            if self._patrol_rng == 0:
+                self._patrol_rng = 1
+        x = self._patrol_rng
+        x ^= (x << 13) & 0xFFFFFFFF
+        x ^= x >> 17
+        x ^= (x << 5) & 0xFFFFFFFF
+        self._patrol_rng = x
+        return (x >> 8) / 16777216.0
+
+    def _patrol_target(self, intent: BSEIntent, centre, c: float, s: float,
+                       hx: float, hy: float, slot: int, n: int,
+                       own) -> Tuple[float, float, float]:
+        """PATROL: the point this element drives to inside its tile
+        (mirrors patrol_target() in bse.c; see bse.h)."""
+        inset = (intent.patrol_inset if intent.patrol_inset > 0.0
+                 else 0.2 * min(2.0 * hx, 2.0 * hy))
+        ix, iy = max(hx - inset, 0.0), max(hy - inset, 0.0)
+        eps = intent.achieve_eps or ACHIEVE_EPS_DEFAULT
+        new_tile = slot != self._patrol_slot or n != self._patrol_count
+        self._patrol_slot, self._patrol_count = slot, n
+
+        def place(lx, ly):
+            return (centre[0] + lx * c - ly * s,
+                    centre[1] + lx * s + ly * c, centre[2])
+
+        def dist(p):
+            return math.hypot(own[0] - p[0], own[1] - p[1])
+
+        if intent.patrol == BSEPatrol.RANDOM:
+            for _ in range(2):
+                if self._patrol_pt is None:
+                    u = self._patrol_rand01()
+                    v = self._patrol_rand01()
+                    self._patrol_pt = (u, v)
+                u, v = self._patrol_pt
+                p = place((2.0 * u - 1.0) * ix, (2.0 * v - 1.0) * iy)
+                if dist(p) > eps:
+                    break
+                self._patrol_pt = None   # reached: draw the next
+            return p
+
+        corners = ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0))  # CCW
+        step = 3 if intent.patrol == BSEPatrol.CW else 1
+        if new_tile or self._patrol_corner < 0:
+            best = math.inf
+            for i, (kx, ky) in enumerate(corners):
+                d = dist(place(kx * ix, ky * iy))
+                if d < best:
+                    best, self._patrol_corner = d, i
+        kx, ky = corners[self._patrol_corner]
+        p = place(kx * ix, ky * iy)
+        if dist(p) <= eps:
+            self._patrol_corner = (self._patrol_corner + step) % 4
+            kx, ky = corners[self._patrol_corner]
+            p = place(kx * ix, ky * iy)
+        return p
+
     def _form_slot_offset(self, intent: BSEIntent, k: int,
                           n: int) -> Tuple[float, float]:
         """Slot k of n for intent.shape, as an UNROTATED offset from the
         frame origin (mirrors form_slot_offset() in bse.c)."""
+        if intent.shape == BSEShape.TILES:
+            ox, oy, _, _ = self._tiles_cell(intent, k, n)
+            return (ox, oy)
         if intent.shape == BSEShape.LINE:
             if n > 1:
                 return (-intent.radius + (2.0 * intent.radius) / (n - 1) * k,
@@ -893,10 +1025,14 @@ class BSE:
         # flat shape can sit at any real altitude as a rigid unit).
         slots = [(sx[k], sy[k], eff_target[2]) for k in range(n)]
 
-        return BSEDirective(
-            type   = BSEDirectiveType.MOVE_TO_POINT,
-            target = slots[self._assign_slot(pos, slots, rank)],
-        )
+        mine = self._assign_slot(pos, slots, rank)
+        target = slots[mine]
+        if self._patrolling(intent):
+            _, _, hx, hy = self._tiles_cell(intent, mine, n)
+            target = self._patrol_target(intent, target, c, s, hx, hy,
+                                         mine, n, pos[rank])
+        return BSEDirective(type=BSEDirectiveType.MOVE_TO_POINT,
+                            target=target)
 
     def _move_directive(self, wm_entries: List[dict],
                         intent: BSEIntent) -> BSEDirective:
