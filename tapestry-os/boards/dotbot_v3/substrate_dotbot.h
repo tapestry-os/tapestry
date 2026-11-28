@@ -8,7 +8,7 @@
  * Tapestry's 100 ms loop computes or sleeps. substrate_move() turns a
  * normalized twist into per-wheel speed setpoints.
  *
- * Frames. Inria's estimator works in the LH2 site frame, mm: heading 0
+ * Frames. DotBot-libs' estimator works in the LH2 site frame, mm: heading 0
  * faces +y, and it moves by (-sin, cos) of the heading, which grows with
  * (left - right) wheel travel, i.e. on a right turn seen from above. That
  * frame is mirrored against Tapestry's, where (as on the Cutebots) heading 0
@@ -73,6 +73,18 @@
 #define DOTBOT_ACQUIRE_TURN_MS   1300u
 #endif
 
+/* Off the floor: a robot picked up stops seeing the base station, so no LH2
+ * fix newer than this means "lifted, or out of view": the wheels stop.
+ * Fixes arrive at 10 Hz. */
+#ifndef DOTBOT_FIX_STALE_MS
+#define DOTBOT_FIX_STALE_MS      300u
+#endif
+/* ... and fixes must have been arriving this long before the heading spin
+ * turns the wheels, so a robot being set down doesn't spin in the hand. */
+#ifndef DOTBOT_ACQUIRE_SETTLE_MS
+#define DOTBOT_ACQUIRE_SETTLE_MS 500u
+#endif
+
 typedef struct {
     float   x, y;          /* logical units */
     float   heading;       /* radians, Tapestry convention */
@@ -105,13 +117,30 @@ void dotbot_substrate_lh2_isr(void);
  * circle the estimator's seed chain can solve for heading (pose_estimator.c
  * _chain_add). The status LED must stay dim and single-channel meanwhile
  * (substrate_set_signal()). The robot ends where it started.
+ * The wheels turn only while LH2 fixes have been arriving for
+ * DOTBOT_ACQUIRE_SETTLE_MS: a robot held in the hand stays still.
  * Blocks (the background keeps running). Returns true once tracking.
  */
 bool dotbot_substrate_acquire_heading(uint32_t timeout_ms);
 
+/* True while the newest LH2 fix is younger than DOTBOT_FIX_STALE_MS. */
+bool dotbot_substrate_fix_fresh(void);
+
+/*
+ * How far, in mm, the estimator's idea of where the photodiode is lies from
+ * the newest LH2 fix, or a negative value when there is no fresh fix or the
+ * estimator isn't tracking. A few tens of mm normally; hundreds means the
+ * estimate has run away from the fixes while still claiming to track.
+ */
+float dotbot_substrate_fix_gap_mm(void);
+
+/* Forget the pose: the estimator starts over seeding from fixes, and the
+ * heading must be acquired again. */
+void dotbot_substrate_reseed(void);
+
 /*
  * Dead reckoning, no LH2: set the pose outright (logical units, Tapestry
- * heading). Inria's estimator then integrates the wheel encoders; without
+ * heading). DotBot-libs' estimator then integrates the wheel encoders; without
  * fixes it reports LOST after a timeout but keeps integrating, so
  * dotbot_substrate_pose() stays a valid dead-reckoned estimate.
  */

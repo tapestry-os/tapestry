@@ -22,17 +22,33 @@
 
 #define DOTBOT_MM(mm) ((float)(mm) / DOTBOT_MM_PER_UNIT)
 
+/* The arena, mm (CMake sets both; default the square field). */
+#ifndef DOTBOT_ARENA_W_MM
+#define DOTBOT_ARENA_W_MM (100.0f * DOTBOT_MM_PER_UNIT)
+#endif
+#ifndef DOTBOT_ARENA_H_MM
+#define DOTBOT_ARENA_H_MM (100.0f * DOTBOT_MM_PER_UNIT)
+#endif
+
 /* ── Tracking ────────────────────────────────────────────────────────────── */
 #define GROUND_TRACK_MAX_FORCE        40.0f
 /* Slow-down radius: ~1 s of cruise (120 mm was tuned at 72 mm/s). */
 #define GROUND_TRACK_SLOW_RADIUS      DOTBOT_MM((DOTBOT_CRUISE_MM_S > 120.0f) ? DOTBOT_CRUISE_MM_S * 1.05f : 120.0f)
 #define GROUND_TRACK_ARRIVE_EPS       DOTBOT_MM(25)
-#define GROUND_TRACK_MIN_SEP          DOTBOT_MM(320)
+/* Emergency repulsion range: 150 mm, half a body length between two
+ * 100 mm DotBots. The Cutebots' 320 mm kept a ring of 5+ DotBots from
+ * closing (the ring's chord was shorter than this), and 200 mm left only a
+ * ~190 mm patrol loop in a 7-robot tile. */
+#define GROUND_TRACK_MIN_SEP          DOTBOT_MM(150)
 #define GROUND_TRACK_EMERGENCY_K      4.0f
 #define GROUND_TRACK_STATIONARY_SEP   DOTBOT_MM(200)
 #define GROUND_TRACK_STATIONARY_K     8.0f
 #define GROUND_TRACK_REPEL_DEADBAND   5.0f
 #define GROUND_FENCE_MARGIN           DOTBOT_MM(80)
+/* The arena (CMake DOTBOT_ARENA_W_MM/_H_MM) may be narrower than the
+ * square field on one side. */
+#define GROUND_FIELD_MAX_X            DOTBOT_MM(DOTBOT_ARENA_W_MM)
+#define GROUND_FIELD_MAX_Y            DOTBOT_MM(DOTBOT_ARENA_H_MM)
 /* Align within ~25 degrees before driving: at 240 mm/s the old 60 degrees
  * became a ~13 cm arc past the target. */
 #define GROUND_TRACK_ROTATE_IN_PLACE_COS_MAX 0.9f
@@ -68,6 +84,13 @@
 #endif
 
 /* ── Element loop ────────────────────────────────────────────────────────── */
+/* The id blink is for placing robots by hand: dead reckoning only. With LH2
+ * the robot's position is measured, and the blink would only delay joining. */
+#ifdef DOTBOT_DEAD_RECKONING
+#define GROUND_IDENTIFY_ON_NEGOTIATE 1
+#else
+#define GROUND_IDENTIFY_ON_NEGOTIATE 0
+#endif
 #ifndef GROUND_QUORUM_MIN
 #define GROUND_QUORUM_MIN      1
 #endif

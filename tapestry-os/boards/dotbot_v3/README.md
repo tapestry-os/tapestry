@@ -53,7 +53,7 @@ whose table does not match the bootloader calls the wrong functions.
   bounded to the heap (newlib's would grow into the stack). DotBot-libs'
   startup (`nRF/System/cpu.c`) hangs on a non-empty `.tdata`; the linker
   script asserts it stays empty.
-- **Frames.** Inria's estimator: mm in the LH2 site frame, heading 0 facing +y,
+- **Frames.** DotBot-libs' estimator: mm in the LH2 site frame, heading 0 facing +y,
   growing with (left − right) wheel travel. Tapestry: logical units, heading 0
   facing +x. `substrate_dotbot.h` has the mapping.
 

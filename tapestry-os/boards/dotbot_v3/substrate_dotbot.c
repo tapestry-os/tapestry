@@ -186,6 +186,9 @@ void substrate_move(const substrate_twist_t *twist)
  * Single channels up to 40 leave LH2 untouched. */
 void substrate_set_signal(substrate_signal_t signal)
 {
+#ifdef DOTBOT_LED_OFF
+    signal = SUBSTRATE_SIGNAL_NONE;   /* LED dark (CMake DOTBOT_LED_OFF) */
+#endif
     switch (signal) {
     case SUBSTRATE_SIGNAL_IDLE:     db_rgbled_pwm_set_color(0, 0, 16);    break;
     case SUBSTRATE_SIGNAL_ACTIVE:   db_rgbled_pwm_set_color(0, 40, 0);    break;
@@ -205,6 +208,10 @@ void substrate_set_power(substrate_power_state_t state)
 
 void substrate_identify(uint8_t ordinal)
 {
+#ifdef DOTBOT_LED_OFF
+    (void)ordinal;
+    return;
+#endif
     for (int rep = 0; rep < IDENTIFY_REPEATS; rep++) {
         for (int flash = 0; flash <= ordinal; flash++) {
             db_rgbled_pwm_set_color(0, 40, 0);   /* one channel: see above */
@@ -257,14 +264,36 @@ void dotbot_substrate_seed(float x, float y, float heading)
                     -heading * DEG - 90.0f);
 }
 
+bool dotbot_substrate_fix_fresh(void)
+{
+    return s_lh2_have_fix && k_uptime_get_32() - s_lh2_fix_ms < DOTBOT_FIX_STALE_MS;
+}
+
+float dotbot_substrate_fix_gap_mm(void)
+{
+    float ex, ey;
+    if (!dotbot_substrate_fix_fresh() ||
+        !db_pose_estimator_sensor(&s_control.estimator, &ex, &ey)) {
+        return -1.0f;
+    }
+    return hypotf(ex - (float)s_lh2_fix_x, ey - (float)s_lh2_fix_y);
+}
+
+void dotbot_substrate_reseed(void)
+{
+    db_pose_estimator_init(&s_control.estimator, &db_control_default_conf.estimator);
+}
+
 bool dotbot_substrate_acquire_heading(uint32_t timeout_ms)
 {
     dotbot_pose_t p;
-    uint32_t start = k_uptime_get_32();
+    uint32_t start   = k_uptime_get_32();
+    uint32_t spun_ms = 0;   /* turning time: the full turn counts only this */
+    uint32_t seen_ms = 0;   /* how long fixes have kept arriving */
     for (;;) {
         uint32_t elapsed = k_uptime_get_32() - start;
         dotbot_substrate_pose(&p);
-        if (p.tracking && elapsed >= DOTBOT_ACQUIRE_TURN_MS) {
+        if (p.tracking && spun_ms >= DOTBOT_ACQUIRE_TURN_MS) {
             wheel_velocity(0.0f, 0.0f);
             return true;
         }
@@ -272,9 +301,16 @@ bool dotbot_substrate_acquire_heading(uint32_t timeout_ms)
             wheel_velocity(0.0f, 0.0f);
             return p.tracking;
         }
-        /* Left turn in place. Re-sent every 100 ms, well inside the 520 ms
-         * deadman. */
-        wheel_velocity(-(float)DOTBOT_ACQUIRE_SPIN_MM_S, (float)DOTBOT_ACQUIRE_SPIN_MM_S);
+        seen_ms = dotbot_substrate_fix_fresh() ? seen_ms + 100u : 0u;
+        if (seen_ms < DOTBOT_ACQUIRE_SETTLE_MS) {
+            /* Held in the hand, being set down, or out of view: still. */
+            wheel_velocity(0.0f, 0.0f);
+        } else {
+            /* Left turn in place. Re-sent every 100 ms, well inside the
+             * 520 ms deadman. */
+            wheel_velocity(-(float)DOTBOT_ACQUIRE_SPIN_MM_S, (float)DOTBOT_ACQUIRE_SPIN_MM_S);
+            spun_ms += 100u;
+        }
         k_msleep(100);
     }
 }

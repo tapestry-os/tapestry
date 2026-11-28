@@ -31,7 +31,10 @@ The script is compiled into `choreo_script.h` at build time. Options:
 | `DOTBOT_SOLO` | `OFF` | one robot: run alone when auto-ID hears no peer |
 | `DOTBOT_DEAD_RECKONING` | `OFF` | no LH2: place by hand, wheel encoders only |
 | `DOTBOT_FIELD_MM` | `2000` (`1266.25` dead reckoning) | field side, mm = 100 logical units |
-| `DOTBOT_VIRTUAL_LEAK` | `OFF` | pretend leak sensor: a disc at `DOTBOT_LEAK_X/Y/R` (C defines, default 70, 70, 60 mm) |
+| `DOTBOT_FIELD_X_MM`, `DOTBOT_FIELD_Y_MM` | `1500`, `1500` | the field's top-left corner in the LH2 site frame |
+| `DOTBOT_ARENA_W_MM`, `DOTBOT_ARENA_H_MM` | the field | a rectangular arena from that corner; set `DOTBOT_FIELD_MM` to its longer side |
+| `DOTBOT_VIRTUAL_LEAK` | `OFF` | pretend leak sensor: a disc at `DOTBOT_LEAK_X/Y/R` (C defines, default 70, 70, radius 120 mm) |
+| `DOTBOT_LED_OFF` | `OFF` | keep the status LED dark, for a robot whose LH2 fails when the LED lights |
 
 `hello.bin` is a bring-up image with no Tapestry: it blinks and feeds the
 watchdog.
@@ -64,7 +67,7 @@ With `-DDOTBOT_DEAD_RECKONING=ON` the robot skips the heading spin and starts
 from the Cutebots' placement for its id: 10 units (12.7 cm on the default
 1.27 m field) out from the centre along its outward heading, ids round the
 circle (id 0 faces +x). Place each robot while it blinks its id. From there,
-Inria's estimator integrates the wheel encoders only.
+DotBot-libs' estimator integrates the wheel encoders only.
 
 Each robot's encoders need a scale (`src/odom_calibration.h`, by device id):
 run `-DCHOREO=element/dotbot/bench` (25 cm ahead, 25 cm left, back home,
@@ -111,19 +114,29 @@ each one's position means the same spot to the others.
 ## What a robot does
 
 1. With LH2: spins in place (at least one full turn) until the
-   estimator tracks, as the DotBot firmware's own `NO_HEADING` turn does. Red LED and a `lh2 not
+   estimator tracks, as the DotBot firmware's own `NO_HEADING` turn does.
+   Each try spins at most two turns, then rests 4 s. Red LED and a `lh2 not
    acquired` log while it cannot (no calibration, no base station in
-   view); after three tries it stops and stays red. With dead reckoning:
-   nothing.
-2. Auto-ID, the ID blink, then the start barrier: waits until every robot is
-   heard.
+   view); after ten tries (about a minute) it stops and stays red. With
+   dead reckoning: nothing.
+2. Auto-ID (8 s), then the start barrier: waits until every robot is heard.
+   With dead reckoning the robot first blinks its id, for placing it.
+   Meanwhile it sends no position, so peers already running don't avoid
+   it: switch a late robot on outside the arena and let it drive in.
 3. Runs the script, starting from its real LH2 position (or, with dead
    reckoning, from the placement for its id).
 4. Leak scripts: when a peer's TARGET fact arrives, the robot leaves the
    search, holds for 4 s, and drives to its place on the ring around the
    leak. (With `DOTBOT_VIRTUAL_LEAK` it can also find the leak itself.)
-5. With LH2, if tracking is lost for 1 s (lifted, moved by hand, out of view)
-   it stops and acquires its heading again.
+5. With LH2, the wheels stop as soon as LH2 fixes stop (lifted, out of
+   view). If tracking is lost for 1 s it acquires its heading again, trying
+   until it succeeds, and turns its wheels only while fixes have been
+   arriving for half a second, so a robot in the hand stays still. It sends
+   no gossip meanwhile, so the others see it leave and share out its place;
+   put back on the floor, it rejoins. If the estimate drifts 150-500 mm
+   from the LH2 fixes (taken in or near the arena) for half a second while
+   still claiming to track, the robot drops it and acquires its heading
+   again; a fix further off is a bad fix and is ignored.
 
 The PyDotBot dashboard keeps showing the robots (position, heading, battery):
 the element sends Inria's advertisement as the stock app does.

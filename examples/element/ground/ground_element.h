@@ -38,7 +38,12 @@
  *   GROUND_QUORUM_MIN, GROUND_QUORUM_TARGET   scr_init() thresholds
  *   GROUND_SCR_CAPS                           this element's SCR_CAP_* bits
  *   GROUND_FORM_BOUNDS_MARGIN                 FORM slots stay this far inside
- *                                             [0, WORLD_SIZE] (bse_set_form_bounds)
+ *                                             the field (bse_set_form_bounds)
+ *   GROUND_FIELD_MAX_X, GROUND_FIELD_MAX_Y    optional far edges of the field
+ *                                             (default WORLD_SIZE; see ground.h)
+ *   GROUND_IDENTIFY_ON_NEGOTIATE              0 to skip the id blink after
+ *                                             auto-ID (default 1; needed only
+ *                                             when robots are placed by hand)
  *   GROUND_HAS_TARGET_SENSOR                  define when the element can detect
  *                                             a discovery target (leak/spill)
  *   GROUND_ALLOW_SOLO                         define to run alone when auto-ID

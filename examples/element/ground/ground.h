@@ -26,6 +26,8 @@
  *                                   rotate in place while |cos(bearing
  *                                   error)| is below this
  *     GROUND_FENCE_MARGIN           veto outward force this close to an edge
+ *     GROUND_FIELD_MAX_X/_Y         optional: the field's far edges, for a
+ *                                   rectangular arena (default WORLD_SIZE)
  *   Force -> twist (shared by both drive functions):
  *     GROUND_FORCE_TO_SPEED, GROUND_TURN_GAIN, GROUND_TURN_SPACING
  *                                   speed = f_fwd * FORCE_TO_SPEED,

@@ -37,6 +37,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and needs a duration. In `bse.c`, `bse.py`, `choreoc` and the TOML parser.
 - `examples/warehouse/elastic-patrol.choreo.toml`: robots share the floor in
   equal tiles and patrol them, re-dividing as robots join or leave.
+- Ground elements: `GROUND_FIELD_MAX_X` / `GROUND_FIELD_MAX_Y` for a
+  rectangular field (default `WORLD_SIZE`). DotBot: `DOTBOT_ARENA_W_MM` /
+  `DOTBOT_ARENA_H_MM` set it.
 
 ### Changed
 - README rewritten around physical collectives, with a Choreo quickstart that
@@ -46,8 +49,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   leak-sensor), and the firmware that runs them in `examples/element/`
   (`cutebot/`, was `cutebot-formation/`; `stationary/`, was `leak-sensor/`).
 - DotBot: the heading comes from one full turn in place at 200 mm/s a wheel
-  (was 60 mm/s until the estimator tracked); after three failed attempts the
-  robot stops and shows red.
+  (was 60 mm/s until the estimator tracked). Each attempt spins at most two
+  turns and then rests 4 s. At start-up the robot stops and shows red after
+  ten failed attempts; mid-run it keeps trying, so a robot put back on the
+  floor rejoins. The wheels stop as soon as LH2 fixes stop (a robot picked
+  up), and the heading spin waits until fixes have arrived for half a
+  second, so a robot held in the hand stays still.
+- DotBot: an estimate 150-500 mm from the LH2 fixes for half a second is
+  dropped and the heading acquired again (DotBot-libs' estimator could keep
+  reporting TRACKING while it drifted into a neighbour's lane). Fixes further
+  off, or away from the arena, are bad fixes and don't count.
+- Ground elements: `GROUND_IDENTIFY_ON_NEGOTIATE` 0 skips the id blink after
+  auto-ID. DotBots on LH2 skip it, so a late robot joins about 12 s sooner.
+- DotBot: emergency separation 150 mm (was the Cutebots' 320 mm, which kept a
+  ring of five or more from closing), and the virtual leak's default radius
+  is 120 mm (was 60).
 - DotBot: cruise 240 mm/s (was about 72). The robot aligns within about 25
   degrees before driving, turns in place no slower than 20 mm/s a wheel, and
   slows over about a second of cruise, so it no longer overshoots and curls.
