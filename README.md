@@ -7,6 +7,7 @@ Write the behavior once. Every element runs it, and the group keeps going when e
 links drop, or the network splits.
 
 Documentation: [tapestry-os.com/docs](https://tapestry-os.com/docs/) ·
+Architecture paper: [tapestry-os.com/docs/blog/architecture](https://tapestry-os.com/docs/blog/architecture/) ·
 Videos: [youtube.com/@tapestry-os](https://www.youtube.com/@tapestry-os)
 
 ## Why
@@ -139,7 +140,6 @@ tapestry/
 ├── tapestry-csm-sim/        L4 partition simulator (see its README)
 ├── tapestry-scr-sim/        L5 partition simulator: quorum and leader election (see its README)
 ├── tapestry-scr-hw/         L4/L5 firmware for a hardware swarm over UDP
-├── docs/                    Architecture paper
 └── patches/                 Upstream Zephyr and HAL patches applied by west.yml
 ```
 
