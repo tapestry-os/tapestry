@@ -10,6 +10,16 @@
 #include "ground.h"
 #include "ground_config.h"
 
+/* The field is [0, GROUND_FIELD_MAX_X] x [0, GROUND_FIELD_MAX_Y]: the
+ * square WORLD_SIZE unless the platform's ground_config.h narrows one side
+ * (a rectangular arena drawn inside the square logical world). */
+#ifndef GROUND_FIELD_MAX_X
+#define GROUND_FIELD_MAX_X WORLD_SIZE
+#endif
+#ifndef GROUND_FIELD_MAX_Y
+#define GROUND_FIELD_MAX_Y WORLD_SIZE
+#endif
+
 #include <math.h>
 
 GROUND_LOG_MODULE();
@@ -39,13 +49,13 @@ static void ground_arena_fence(const ground_pose_t *pose, float *fx, float *fy)
     if (pose->x < GROUND_FENCE_MARGIN && *fx < 0.0f) {
         *fx = 0.0f;
     }
-    if (pose->x > WORLD_SIZE - GROUND_FENCE_MARGIN && *fx > 0.0f) {
+    if (pose->x > GROUND_FIELD_MAX_X - GROUND_FENCE_MARGIN && *fx > 0.0f) {
         *fx = 0.0f;
     }
     if (pose->y < GROUND_FENCE_MARGIN && *fy < 0.0f) {
         *fy = 0.0f;
     }
-    if (pose->y > WORLD_SIZE - GROUND_FENCE_MARGIN && *fy > 0.0f) {
+    if (pose->y > GROUND_FIELD_MAX_Y - GROUND_FENCE_MARGIN && *fy > 0.0f) {
         *fy = 0.0f;
     }
 }
@@ -96,8 +106,8 @@ bool ground_discovery_detect(ground_discovery_t *st, bool dark_now)
 
 bool ground_discovery_in_safe_zone(const ground_pose_t *pose)
 {
-    return pose->x >= GROUND_SAFE_ZONE_MARGIN && pose->x <= (WORLD_SIZE - GROUND_SAFE_ZONE_MARGIN) &&
-           pose->y >= GROUND_SAFE_ZONE_MARGIN && pose->y <= (WORLD_SIZE - GROUND_SAFE_ZONE_MARGIN);
+    return pose->x >= GROUND_SAFE_ZONE_MARGIN && pose->x <= (GROUND_FIELD_MAX_X - GROUND_SAFE_ZONE_MARGIN) &&
+           pose->y >= GROUND_SAFE_ZONE_MARGIN && pose->y <= (GROUND_FIELD_MAX_Y - GROUND_SAFE_ZONE_MARGIN);
 }
 
 /* ── Force → twist projection (shared by ground_drive_straight and

@@ -19,9 +19,15 @@
 #   DOTBOT_FIELD_X_MM / DOTBOT_FIELD_Y_MM
 #                          the field's top-left corner in the LH2 site frame
 #                          (1500, 1500: where `dotbot config init` puts it)
+#   DOTBOT_ARENA_W_MM / DOTBOT_ARENA_H_MM
+#                          a rectangular arena from that corner, mm (default:
+#                          the square field). DOTBOT_FIELD_MM still sets the
+#                          scale; make it the longer side. The robots stay
+#                          inside, and y = 0 is the arena's bottom edge.
 #   DOTBOT_CRUISE_MM_S     cruise speed, mm/s (240, the Cutebots' pace)
 #   DOTBOT_ODOM_SCALE      wheel-count scale for this robot (1.0; calibrate with
 #                          examples/element/dotbot/bench.choreo.toml)
+#   DOTBOT_LED_OFF         keep the status LED dark (a robot whose LH2 fails when it lights)
 #   DOTBOT_VIRTUAL_LEAK    pretend leak sensor (a disc in the field); otherwise
 #                          the robot learns the leak only from a peer's fact
 cmake_minimum_required(VERSION 3.20.0)
@@ -37,6 +43,7 @@ set(CHOREO "leak/leak" CACHE STRING "Choreo script: examples/<CHOREO>.choreo.tom
 option(DOTBOT_SOLO "Run alone when auto-ID hears no peer" OFF)
 option(DOTBOT_DEAD_RECKONING "No LH2: place by hand, wheel encoders only" OFF)
 option(DOTBOT_VIRTUAL_LEAK "Pretend leak sensor: a disc in the field (lone-robot tests)" OFF)
+option(DOTBOT_LED_OFF "Keep the status LED dark (a robot whose LH2 fails when it lights)" OFF)
 # The field WORLD_SIZE (100 units) spans. Dead reckoning defaults to the
 # Cutebot board (1266.25 mm), whose script geometry is tuned on hardware.
 if(DOTBOT_DEAD_RECKONING)
@@ -47,6 +54,18 @@ endif()
 set(DOTBOT_FIELD_MM ${_field_default} CACHE STRING "Field side, mm (= 100 logical units)")
 set(DOTBOT_FIELD_X_MM 1500 CACHE STRING "Field's top-left corner x in the LH2 site frame, mm (site.toml areas.field)")
 set(DOTBOT_FIELD_Y_MM 1500 CACHE STRING "Field's top-left corner y in the LH2 site frame, mm (site.toml areas.field)")
+set(DOTBOT_ARENA_W_MM "" CACHE STRING "Arena width (site x), mm; empty = DOTBOT_FIELD_MM")
+set(DOTBOT_ARENA_H_MM "" CACHE STRING "Arena height (site y), mm; empty = DOTBOT_FIELD_MM")
+if(DOTBOT_ARENA_W_MM STREQUAL "")
+    set(_arena_w ${DOTBOT_FIELD_MM})
+else()
+    set(_arena_w ${DOTBOT_ARENA_W_MM})
+endif()
+if(DOTBOT_ARENA_H_MM STREQUAL "")
+    set(_arena_h ${DOTBOT_FIELD_MM})
+else()
+    set(_arena_h ${DOTBOT_ARENA_H_MM})
+endif()
 set(DOTBOT_CRUISE_MM_S 240 CACHE STRING "Cruise speed at full tracking force, mm/s")
 set(DOTBOT_ODOM_SCALE 1.0 CACHE STRING "Wheel-count scale for this robot (bench.choreo.toml: real / estimated travel)")
 
@@ -124,13 +143,16 @@ target_compile_definitions(dotbot PRIVATE
     CHOREO_MEMBERSHIP_HOLD_MS=3000u
     CHOREO_REMOTE_ADOPT_HOLD_MS=3000u
     DOTBOT_MM_PER_UNIT=\(\(float\)${DOTBOT_FIELD_MM}/100.0f\)
-    # Site y grows down, Tapestry's up: y = 0 is the field's bottom edge.
+    # Site y grows down, Tapestry's up: y = 0 is the arena's bottom edge.
     DOTBOT_FIELD_X0_MM=\(\(float\)${DOTBOT_FIELD_X_MM}\)
-    DOTBOT_FIELD_Y0_MM=\(\(float\)${DOTBOT_FIELD_Y_MM}+\(float\)${DOTBOT_FIELD_MM}\)
+    DOTBOT_FIELD_Y0_MM=\(\(float\)${DOTBOT_FIELD_Y_MM}+\(float\)${_arena_h}\)
+    DOTBOT_ARENA_W_MM=\(\(float\)${_arena_w}\)
+    DOTBOT_ARENA_H_MM=\(\(float\)${_arena_h}\)
     DOTBOT_ODOM_SCALE=\(\(float\)${DOTBOT_ODOM_SCALE}\)
     DOTBOT_CRUISE_MM_S=\(\(float\)${DOTBOT_CRUISE_MM_S}\)
     $<$<BOOL:${DOTBOT_DEAD_RECKONING}>:DOTBOT_DEAD_RECKONING>
     $<$<BOOL:${DOTBOT_VIRTUAL_LEAK}>:DOTBOT_VIRTUAL_LEAK>
+    $<$<BOOL:${DOTBOT_LED_OFF}>:DOTBOT_LED_OFF>
     $<$<BOOL:${DOTBOT_SOLO}>:GROUND_ALLOW_SOLO GROUND_QUORUM_MIN=0 GROUND_QUORUM_TARGET=0>)
 # Float formatting in the event log lines; room for it (and Tapestry's call
 # depth) on the stack, and for newlib's dtoa on the bounded heap.

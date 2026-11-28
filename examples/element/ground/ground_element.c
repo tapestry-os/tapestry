@@ -11,6 +11,21 @@
 #include "ground_element.h"
 #include "ground_config.h"
 
+/* The field is [0, GROUND_FIELD_MAX_X] x [0, GROUND_FIELD_MAX_Y]: the
+ * square WORLD_SIZE unless the platform's ground_config.h narrows one side
+ * (a rectangular arena drawn inside the square logical world). */
+#ifndef GROUND_FIELD_MAX_X
+#define GROUND_FIELD_MAX_X WORLD_SIZE
+#endif
+#ifndef GROUND_FIELD_MAX_Y
+#define GROUND_FIELD_MAX_Y WORLD_SIZE
+#endif
+
+/* Blink the negotiated id before starting, for placing robots by hand. */
+#ifndef GROUND_IDENTIFY_ON_NEGOTIATE
+#define GROUND_IDENTIFY_ON_NEGOTIATE 1
+#endif
+
 #include <string.h>
 #include <tapestry/bse.h>
 #include <tapestry/transport.h>
@@ -172,9 +187,13 @@ void ground_element_negotiate(ground_element_t *g)
      * not after. The id is unknowable before boot (FICR nonce rank), so:
      * power on all robots together, watch each blink its own id
      * (element_id + 1 flashes, repeated), and place/orient each while it is
-     * blinking.
+     * blinking. A platform that measures its position (LH2, GPS) needs no
+     * placement and can leave the blink out: GROUND_IDENTIFY_ON_NEGOTIATE 0
+     * saves (id + 1) x 2 s of standing still before joining.
      */
+#if GROUND_IDENTIFY_ON_NEGOTIATE
     substrate_identify(element_id);
+#endif
 }
 
 int ground_element_start(ground_element_t *g, const ground_pose_t *start)
@@ -220,8 +239,8 @@ int ground_element_start(ground_element_t *g, const ground_pose_t *start)
      * the border slides inward instead of parking a robot on (or past) the
      * fence. */
     bse_set_form_bounds(GROUND_FORM_BOUNDS_MARGIN, GROUND_FORM_BOUNDS_MARGIN,
-                        WORLD_SIZE - GROUND_FORM_BOUNDS_MARGIN,
-                        WORLD_SIZE - GROUND_FORM_BOUNDS_MARGIN);
+                        GROUND_FIELD_MAX_X - GROUND_FORM_BOUNDS_MARGIN,
+                        GROUND_FIELD_MAX_Y - GROUND_FORM_BOUNDS_MARGIN);
     /*
      * choreoc.py emits one of two incompatible shapes depending on
      * whether the source .toml has [[steps]] (k_choreo_script/
