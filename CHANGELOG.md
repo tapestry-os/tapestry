@@ -25,7 +25,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - L4 simulator: `--seed` gives each run its own reproducible random walk and
   is recorded in a new `seed` telemetry column. `reproduce_fig.sh` builds,
   runs, and plots the architecture paper's CP-versus-AP figure.
-- Architecture paper v1.2 in `docs/`, replacing v1.1.
+- Architecture paper v1.2, replacing v1.1: [tapestry-os.com/docs/blog/architecture](https://tapestry-os.com/docs/blog/architecture/)
+  (DOI [10.5281/zenodo.24629525](https://doi.org/10.5281/zenodo.24629525)). It is no longer kept in
+  the repository.
 - `examples/element/dotbot`: `DOTBOT_FIELD_X_MM` / `DOTBOT_FIELD_Y_MM` place
   the field in the LH2 site frame, and `DOTBOT_CRUISE_MM_S` sets the cruise
   speed. With LH2, the event log carries the LH2 counters (`lh2 ...: isr=
