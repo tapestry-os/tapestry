@@ -48,9 +48,22 @@ target_include_directories(dotbot_v3_cpu INTERFACE ${DOTBOT_V3_DIR})
 target_include_directories(dotbot_v3_cpu SYSTEM INTERFACE
     ${DOTBOT_LIBS_DIR}/bsp ${DOTBOT_LIBS_DIR}/drv ${DOTBOT_LIBS_DIR}/crypto
     ${DOTBOT_NRFX_MDK} ${DOTBOT_CMSIS})
+# C library: newlib-nano where the toolchain has it, else picolibc (newer
+# Zephyr SDKs ship only picolibc).
+execute_process(
+    COMMAND ${CMAKE_C_COMPILER} -mcpu=cortex-m33 -mthumb -mfloat-abi=hard
+            -mfpu=fpv5-sp-d16 -print-file-name=nano.specs
+    OUTPUT_VARIABLE _dotbot_nano_specs OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(IS_ABSOLUTE "${_dotbot_nano_specs}" AND EXISTS "${_dotbot_nano_specs}")
+    set(DOTBOT_V3_LIBC_SPECS --specs=nano.specs --specs=nosys.specs)
+else()
+    set(DOTBOT_V3_LIBC_SPECS --specs=picolibc.specs)
+endif()
+message(STATUS "DotBot v3 C library: ${DOTBOT_V3_LIBC_SPECS}")
+
 target_link_options(dotbot_v3_cpu INTERFACE
     -mcpu=cortex-m33 -mthumb -mfloat-abi=hard -mfpu=fpv5-sp-d16
-    -nostartfiles --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections
+    -nostartfiles ${DOTBOT_V3_LIBC_SPECS} -Wl,--gc-sections
     -T ${DOTBOT_V3_DIR}/sandbox_nrf5340_app.ld
     ${DOTBOT_V3_DIR}/swarmit_nsc_0.12.0.ld)   # implicit linker script: symbols only
 
