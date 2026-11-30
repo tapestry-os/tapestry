@@ -33,6 +33,9 @@ if(NOT TAPESTRY_ARM_GCC_PREFIX)
                         "or pass -DTAPESTRY_ARM_GCC_PREFIX=<path>/arm-none-eabi-")
 endif()
 set(TAPESTRY_ARM_GCC_PREFIX "${TAPESTRY_ARM_GCC_PREFIX}" CACHE STRING "ARM GCC prefix")
+# Compiler checks re-run this file in a try_compile project, which does not
+# see -D cache values unless they are forwarded.
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES TAPESTRY_ARM_GCC_PREFIX)
 
 set(CMAKE_C_COMPILER   "${TAPESTRY_ARM_GCC_PREFIX}gcc")
 set(CMAKE_ASM_COMPILER "${TAPESTRY_ARM_GCC_PREFIX}gcc")
